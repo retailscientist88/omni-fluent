@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Download check</title><pre id="o">running</pre><script>
+(async()=>{const o=document.getElementById('o'),B='https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/';const L=[];const p=t=>{L.push(t);o.textContent=L.join('\n')};
+try{const r=await fetch(B+'db/models.json');const j=await r.json();p('ok '+r.status);p('top '+Object.keys(j));const m=j.models||j;const k=Object.keys(m);p(k.length+' pairs: '+k.join(' '));p(JSON.stringify(m['en-hi']).slice(0,5000));
+const f=JSON.stringify(m['en-hi']).match(/"path":"([^"]+lex[^"]+)"/);if(f){p(f[1]);const q=await fetch((j.baseUrl?j.baseUrl.replace(/\/?$/,'/'):B)+f[1]);const b=await q.arrayBuffer();p('file '+q.status+' '+b.byteLength+' '+[...new Uint8Array(b,0,4)])}}catch(e){p('ERR '+e)}p('done')})()
+</script>
