@@ -1,5 +1,14 @@
 // Man's and woman's voices that run on the device: Supertonic 3 (Supertone Inc., OpenRAIL-M), one download for 31 languages.
-let pipeline;
+let pipeline, installing = false;
+// The library looks online for optional files each time it starts. Without internet those count as absent; everything it needs is stored by the install.
+const online = self.fetch.bind(self);
+self.fetch = async (u, o) => {
+  const url = String(u?.url || u); if (!url.startsWith('http')) return online(u, o);
+  const fixed = url.startsWith('https://cdn.jsdelivr.net/'), box = fixed && await caches.open('omni-voice-1'), hit = fixed && await box.match(url);
+  if (hit) return hit;
+  try { const r = await online(u, o); if (fixed && r.ok) await box.put(url, r.clone()); return r; }
+  catch (e) { if (installing) throw e; return new Response('', {status: 404}); }
+};
 const program = async () => { // kept on the phone, so the voices also start without internet
   if (pipeline) return;
   const u = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js', box = await caches.open('omni-voice-1');
@@ -40,6 +49,7 @@ onmessage = ({data: {id, type, text, lang, g}}) => {
   if (type === 'speak') last = id;
   line = line.catch(() => {}).then(async () => {
     try {
+      installing = type === 'install'; if (installing) tts = null; // look at every file again, so nothing is left out
       const seen = {};
       const say = await load(p => { if (type === 'install' && p.status === 'progress') { seen[p.file] = p.loaded; postMessage({id, progress: Object.values(seen).reduce((a, b) => a + b, 0)}); } });
       if (type === 'install') { await style('m'); await style('f'); await (await caches.open('omni-voice-1')).put(new URL('voice/ready', self.location), new Response('1')); }
