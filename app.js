@@ -530,9 +530,9 @@ async function showPack() { // the bar under the title: what the chosen language
   $('#bar').hidden = true;
   if (!need.length) { if (google !== 'ready' && offline() && [lang(side.A), lang(side.B)].every(ready)) ask('warm', {pairs: [...route(lang(side.A), lang(side.B)), ...route(lang(side.B), lang(side.A))]}).catch(() => {}); return; }
   $('#get').hidden = false; $('#get').textContent = 'Download';
-  $('#need').textContent = `${names(need)}: download once, for when there is no internet.`;
+  $('#need').textContent = `Download ${names(need)} once to use ${need.length > 1 ? 'them' : 'it'} without internet.`;
   try { const n = await ask('size', {pairs: need.flatMap(both)}); if (me === strip && !getting) $('#get').textContent = `Download ${mb(n)}`; }
-  catch { if (me === strip && !getting) $('#need').textContent = `${names(need)} needs a one-time download before it works without internet.`; }
+  catch { if (me === strip && !getting) $('#need').textContent = `Download ${names(need)} once to use ${need.length > 1 ? 'them' : 'it'} without internet.`; }
 }
 async function getGoogle() {
   const a = lang(side.A), b = lang(side.B), got = [0, 0];
