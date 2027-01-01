@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Every version must be signed with the same key, or phones refuse the update.
-      # It is made once and kept in this repository's private build cache.
+      # It is made once and kept in the build cache. That is not secret storage:
+      # before a public launch, move to a new key held as a repository secret.
       - id: key
         uses: actions/cache@v4
         with: {path: ~/omni.jks, key: omni-signing-key-1}
