@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>GeoLingo</title>
-<meta name="description" content="Go anywhere. Speak to anyone: on one phone, online, or with a phone nearby.">
+<meta name="description" content="A world without language barriers. Talk on one phone, online, or with a phone nearby.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f8f7f2">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,10 +13,12 @@
 <script>try { const t = localStorage.getItem('geolingo-look') || 'light'; document.documentElement.dataset.theme = t === 'auto' ? ((window.Native && Native.night ? Native.night() : matchMedia('(prefers-color-scheme:dark)').matches) ? 'dark' : 'light') : t; } catch {}</script>
 </head>
 <body>
+<div id="splash"><svg class="logo draw" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg><b>geolingo</b><p>A world without language barriers</p></div>
 
 <!-- Sign in and sign up -->
 <section class="screen" id="s-auth" hidden>
-  <div class="cover"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg><h1>geolingo</h1><p>Go anywhere. Speak to anyone.</p></div>
+  <div class="cover"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg><h1>geolingo</h1><p>A world without language barriers</p></div>
+  <button class="main finger" id="finger" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.500a7.500 7.500 0 0 1 13-3M19.500 10c.5 3 .3 5.500-.5 8M4.500 13c.2 1.500.1 3-.5 4.500M8 20c1-2.500 1.300-5 1-8a3 3 0 0 1 6 0c.3 3.500-.2 6.500-1.300 9M12 12c.3 3.500-.2 6.500-1.500 9.500"/></svg>Use fingerprint</button>
   <form id="authForm">
     <label>Email<input id="email" type="email" autocomplete="email" required></label>
     <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
@@ -24,8 +26,7 @@
     <button class="main" id="authGo">Create account</button>
   </form>
   <button class="wide" id="google" hidden>Continue with Google</button>
-  <button class="text" id="authSwap">I already have an account</button>
-  <button class="text" id="forgot" hidden>Forgot password</button>
+  <div class="links"><button class="text" id="authSwap">I already have an account</button><button class="text" id="forgot" hidden>Forgot password</button></div>
 </section>
 
 <!-- First set-up, and later changes to the profile -->
@@ -51,6 +52,24 @@
     <p id="youNote" class="msg" role="status"></p>
     <button class="main" id="youSave">Save and continue</button>
     <div id="youMore" hidden><button id="signOut">Sign out</button><button class="danger" id="deleteMe">Delete account</button></div>
+  </div>
+</section>
+
+<!-- Natural voices: the person's own Google key, step by step -->
+<section class="screen" id="s-key" hidden>
+  <header class="bar1"><h2>Turn on natural voices</h2></header>
+  <div class="body">
+    <p class="lead">Connect Google's AI for better translations and lifelike voices. It is free and takes a minute.</p>
+    <ol class="steps">
+      <li><b>Open Google AI Studio</b><small>Sign in with any Google account.</small><a class="main" id="ksOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Open Google</a></li>
+      <li><b>Create your key</b><small>Accept Google's terms if asked. Tap <i>Create API key</i>. If it asks for a project, choose or create one.</small></li>
+      <li><b>Copy it</b><small>Tap the copy icon beside the key. Keep it private, like a password.</small></li>
+      <li><b>Come back and paste</b><small>The key stays on this phone.</small><button class="main" id="ksPaste">Paste my key</button></li>
+    </ol>
+    <p id="ksHand" hidden><input id="ksKey" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Press and hold here, then Paste"></p>
+    <p id="ksNote" class="msg" role="status"></p>
+    <p class="tip">Free use has a daily limit. After that, GeoLingo uses your phone's voices. Recordings go to Google, which may use them with a free key, so avoid private matters.</p>
+    <button class="text" id="ksLater">Not now</button>
   </div>
 </section>
 
@@ -136,9 +155,11 @@
     </ol>
     <p id="keyHand" hidden><input id="key" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Paste here"></p>
     <button id="keyDrop" hidden>Remove key</button>
+    <button class="link" id="keyGuide">Step-by-step guide</button>
     <p id="keyNote" class="msg" role="status"></p>
     <p><small>Recordings go to Google. With a free key, Google may use them and people may review them, so avoid private matters.</small></p>
   </div>
+  <label class="row" id="fingerRow" hidden><span>Fingerprint sign-in<small>Asks for your fingerprint when the app opens</small></span><input type="checkbox" id="fingerOn"></label>
   <label class="row"><span>Take turns automatically<small>Their mic opens after you speak</small></span><input type="checkbox" id="free"></label>
   <label class="row"><span>Translate after silence</span><select id="wait"><option value="1">1 second</option><option value="1.5">1.5 seconds</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
   <label class="row stack"><span>Translate<small>Online is more accurate. Offline needs downloads.</small><small id="howNow"></small></span><select id="how"><option value="auto">Online first, offline backup</option><option value="local">Offline first, online backup</option><option value="offline">Offline only</option></select></label>

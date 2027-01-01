@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     FrameLayout root = new FrameLayout(this);
-    root.setBackgroundColor(Color.parseColor("#F8F7F2"));
+    root.setBackgroundColor(Color.parseColor("#142D2A")); // the same green as the splash, until the page sets its own
     web = new WebView(this);
     web.setBackgroundColor(Color.TRANSPARENT);
     root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -329,6 +329,11 @@ public class MainActivity extends Activity {
     }
     @JavascriptInterface public boolean night() { return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES; }
     @JavascriptInterface public void preferOffline(boolean on) { main.post(() -> preferOffline = on); }
+    @JavascriptInterface public void exit() { main.post(MainActivity.this::finishAndRemoveTask); }
+    @JavascriptInterface public boolean bioReady() { return Build.VERSION.SDK_INT >= 28 && Finger.ready(MainActivity.this); }
+    @JavascriptInterface public boolean bioStore(String text) { return Build.VERSION.SDK_INT >= 28 && Finger.store(MainActivity.this, text); }
+    @JavascriptInterface public void bioForget() { if (Build.VERSION.SDK_INT >= 28) Finger.forget(MainActivity.this); }
+    @JavascriptInterface public void bioOpen(String title, String line) { main.post(() -> { if (Build.VERSION.SDK_INT >= 28) Finger.open(MainActivity.this, title, line, (text, error) -> tell("t", "bio", text == null ? "error" : "text", text == null ? error : text)); else tell("t", "bio", "error", "none"); }); }
     @JavascriptInterface public void leave() { main.post(() -> moveTaskToBack(true)); }
     @JavascriptInterface public void nearStart(String name) { main.post(() -> MainActivity.this.nearStart(name)); }
     @JavascriptInterface public void nearStop() { main.post(MainActivity.this::nearStop); }

@@ -19,6 +19,7 @@ Web version: https://retailscientist88.github.io/omni-fluent/ (Chrome recommende
 - **Online only:** Punjabi, Filipino and Swahili have no pack yet and use MyMemory.
 - **Google's translator:** where Chrome has its built-in Translator API, the app uses that first.
 - **Voices:** Supertonic 3 by Supertone Inc. (OpenRAIL-M, use restrictions apply), from https://huggingface.co/open-world-group/Supertonic-3-ONNX, run with Transformers.js. Speech is computer-generated. Other languages use the phone's voices.
+- **Mandarin voices:** Piper, packaged by sherpa-onnx. Chaowen: CC0 recordings. Xiao Ya: recordings for non-commercial use only.
 - **Small voices:** Meta MMS-TTS (CC-BY-NC 4.0, non-commercial use only), one per language, from the repositories listed in `engine/voice-lite.js`.
 - **Listening** uses the browser's speech recognition.
 

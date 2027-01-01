@@ -1129,7 +1129,7 @@ $('#free').onchange = e => { S.free = e.target.checked; save(); };
 $('#wait').onchange = e => { S.wait = +e.target.value; save(); };
 $('#own').onchange = e => { S.own = e.target.value; save(); };
 $('#tryM').onclick = () => tryVoice('m'); $('#tryF').onclick = () => tryVoice('f'); $('#tryO').onclick = () => tryVoice('');
-function openSettings() { $('#opts').showModal(); $('#key').value = ''; keyState(); listPacks(); modeNow(); }
+function openSettings() { $('#opts').showModal(); $('#key').value = ''; keyState(); listPacks(); modeNow(); $('#fingerRow').hidden = !canLock(); $('#fingerOn').checked = lockOn(); $('#keyGuide').hidden = !!aiKey; }
 $('#get').onclick = () => todo === 'ai' ? openSettings() : todo === 'google' ? getGoogle() : todo === 'voices' ? getVoices() : getPacks([...new Set([...lacking(), ...mute()])]);
 $('#later').onclick = () => {
   if (todo === 'ai') S.laterAI = true;
@@ -1153,14 +1153,14 @@ function keyState(t) {
 }
 async function useKey(raw) {
   const k = (String(raw).match(/[\w.\-]{30,}/) || [''])[0]; // ignore spaces or words copied along with it
-  if (!k) return keyState('That is not a key. Copy it in Google, then tap Paste.');
+  if (!k) return void keyState('That is not a key. Copy it in Google, then tap Paste.');
   keyState('Checking with Google…');
   try {
     const res = await fetch(GEMINI + '?pageSize=1', {headers: {'x-goog-api-key': k}});
     if (!res.ok) return keyState(res.status === 429 ? 'Google is busy. Try again in a minute.' : 'Google did not accept this key. Copy the whole key and try again.');
   } catch { return keyState('Could not reach Google. Check your internet.'); }
   aiKey = k; wakeOnline(); try { localStorage.setItem(KEYNAME, k); } catch {}
-  $('#key').value = ''; if (S.how === 'offline') S.how = 'auto'; save(); paint(); showPack(); keyState();
+  $('#key').value = ''; if (S.how === 'offline') S.how = 'auto'; save(); paint(); showPack(); keyState(); return true;
 }
 $('#keyPaste').onclick = async () => {
   let t = '';

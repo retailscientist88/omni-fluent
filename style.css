@@ -225,3 +225,23 @@ button,.row button,#pack button,.people button,.idcard button,.chips button,.try
 details{border-top:1px solid var(--line)}summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 24px 0 22px;font-size:14px;cursor:pointer}summary::-webkit-details-marker{display:none}summary::after{content:"";width:6px;height:6px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s}details[open] summary::after{transform:rotate(225deg)}details .row{border-top:0}#opts{padding-bottom:12px}
 /* ---- Greeting ---- */
 #s-home .body{padding-top:24px;gap:22px}.me{gap:14px}.me .ava{width:50px;height:50px;font-size:19px;background:var(--brand);color:var(--amber);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--amber)}.me b{font-size:21px}.me small{font-size:13px;margin-top:2px}
+
+/* ---- Splash and sign-in: one colour, with speech bubbles ---- */
+#splash,#s-auth{background:#142d2a;color:#f8f7f2}#splash{background:#142d2a url(bubbles-top.svg) center max(6px,calc(50% - 265px))/400px auto no-repeat;background-image:url(bubbles-top.svg),url(bubbles-low.svg);background-position:center calc(50vh - 400px),center calc(50vh + 130px);background-size:400px auto}
+#s-auth{background-image:url(bubbles-ring.svg),url(bubbles-low.svg);background-position:center 0,center calc(100vh - 92px);background-size:400px auto;background-repeat:no-repeat}
+#splash{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;transition:opacity .35s}#splash.off{opacity:0;pointer-events:none}
+#splash .logo,#s-auth .logo,:root[data-theme=dark] #splash .logo{stroke:#d4b483;width:112px;height:106px}#splash b{font:700 42px/1 Manrope,Inter,sans-serif;letter-spacing:-.04em;margin-top:24px}#splash p{margin:14px 0 0;font-size:16px;color:#e6eae2}
+#splash{isolation:isolate}
+.draw path{stroke-dasharray:420;animation:draw 1.1s ease-out both}.draw .bars{stroke-dasharray:none;animation:rise .5s .9s ease-out both;transform-origin:88px 69px}@keyframes draw{from{stroke-dashoffset:420}to{stroke-dashoffset:0}}@keyframes rise{from{transform:scaleY(0);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.draw path{animation:none!important}}
+#s-auth{max-width:none;width:100%;margin:0;justify-content:flex-start;padding:62px 28px 104px}#s-auth *{text-shadow:none!important}#s-auth .links{display:flex;justify-content:center;gap:18px}#s-auth>*{width:100%;max-width:400px;margin-left:auto;margin-right:auto}
+#s-auth .cover{position:relative;isolation:isolate;background:none;padding:0 0 26px;border-radius:0;color:inherit}.cover .logo{width:84px;height:80px}#s-auth .cover p{color:#e6eae2}
+#s-auth #authForm{background:none;padding:0;margin-top:0;box-shadow:none;border-radius:0}#s-auth label{color:#c3cfc8}
+#s-auth input{background:#1f3f39;border:1px solid #3d6058;color:#f8f7f2}#s-auth input:focus{border-color:#d4b483;outline:none}#s-auth input:-webkit-autofill{-webkit-text-fill-color:#f8f7f2;box-shadow:inset 0 0 0 60px #1f3f39}
+#s-auth .main{background:#d4b483;color:#142d2a;width:100%}#s-auth .wide{background:#1f3f39;color:#f8f7f2;border:1px solid #3d6058}#s-auth .text{color:#f8f7f2;background:none;box-shadow:none!important;width:auto;padding:0 4px;font-size:14px}#s-auth .msg{color:#f8f7f2}
+.finger{display:flex;align-items:center;justify-content:center;gap:10px}.finger[hidden]{display:none}.finger svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+/* ---- Key guide ---- */
+.steps{display:grid;gap:12px;counter-reset:k;list-style:none;padding:0;margin:0}.steps li{counter-increment:k;position:relative;background:var(--card);border-radius:20px;padding:16px 16px 16px 60px;display:grid;gap:4px}
+.steps li::before{content:counter(k);position:absolute;left:16px;top:14px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;box-shadow:inset 0 0 0 1.5px var(--amber)}.steps small{font-size:14px;line-height:1.4}.steps .main{min-height:46px;font-size:15px;margin-top:10px;border-radius:14px}
+#s-key .tip{background:var(--lift);color:var(--ink);opacity:.85;margin:0}#ksNote:empty{display:none}
+@media(min-height:800px){#s-auth{padding-top:84px}#s-auth{background-position:center 14px,center calc(100vh - 110px)}}

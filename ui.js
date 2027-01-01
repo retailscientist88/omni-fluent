@@ -21,8 +21,38 @@ let session = kept('omni-session'), profile = kept('omni-profile');
 let refreshing = null;
 function setSession(d) {
   session = d && d.access_token ? {a: d.access_token, r: d.refresh_token, until: Date.now() + (d.expires_in || 3600) * 1000, id: d.user?.id || session?.id, email: d.user?.email || session?.email} : null;
-  keep('omni-session', session);
+  if (!session || !lockOn()) return keep('omni-session', session);
+  keep('omni-session', null); // with fingerprint sign-in the way back in is sealed in the phone's secure storage, not kept here
+  if (!NATIVE.bioStore(JSON.stringify({r: session.r, id: session.id}))) { keep('geolingo-finger', null); keep('omni-session', session); }
 }
+// ---- Fingerprint sign-in (Android app) ----
+const canLock = () => { try { return !!NATIVE?.bioReady?.(); } catch { return false; } };
+const lockOn = () => !!(NATIVE?.bioStore && kept('geolingo-finger'));
+let bioWait = null;
+nlisten.bio = m => { const w = bioWait; bioWait = null; w?.(m); };
+const bioOpen = () => new Promise(ok => { bioWait?.({}); bioWait = ok; NATIVE.bioOpen(APP, 'Use your fingerprint to continue'); });
+async function unlockApp() {
+  $('#finger').disabled = true; $('#authNote').textContent = '';
+  const m = await bioOpen(); $('#finger').disabled = false;
+  if (!m.text) {
+    if (m.error === 'gone') { keep('geolingo-finger', null); $('#finger').hidden = true; $('#authNote').textContent = "This phone's fingerprints changed. Sign in with your password."; }
+    else if (m.error) $('#authNote').textContent = 'Fingerprint not recognised. Try again, or use your password.';
+    return;
+  }
+  const d = JSON.parse(m.text);
+  session = {a: '', r: d.r, id: d.id, until: 0}; // a fresh pass is fetched when internet is needed
+  if (profile) { useProfile(); paintHome(); show('home'); enterQuietly(); } else enter();
+}
+function lockScreen() { authMode(false); $('#finger').hidden = false; show('auth'); }
+$('#finger').onclick = unlockApp;
+async function setLock(on) {
+  if (!on) { keep('geolingo-finger', null); NATIVE.bioForget(); keep('omni-session', session); return true; }
+  if (!NATIVE.bioStore(JSON.stringify({r: session.r, id: session.id}))) { toast('Fingerprint is not available on this phone.'); return false; }
+  const m = await bioOpen(); // prove it works before relying on it
+  if (!m.text) { NATIVE.bioForget(); return false; }
+  keep('geolingo-finger', 1); keep('omni-session', null); toast('Fingerprint sign-in is on.'); return true;
+}
+$('#fingerOn').onchange = async e => { e.target.disabled = true; e.target.checked = await setLock(e.target.checked) ? e.target.checked : !e.target.checked; e.target.disabled = false; };
 async function authCall(path, body, token) {
   const r = await fetch(SB + '/auth/v1/' + path, {method: 'POST', headers: {apikey: SBKEY, 'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: JSON.stringify(body || {})});
   const d = await r.json().catch(() => ({}));
@@ -47,7 +77,8 @@ async function db(path, {method = 'GET', body, headers} = {}) {
 const rpc = (name, body = {}) => db('rpc/' + name, {method: 'POST', body});
 function signedOut(t) {
   leaveChat(); stopNear(); stopLive(); setSession(null); profile = null; keep('omni-profile', null); links = [];
-  S.log = []; save(); show('auth'); $('#authNote').textContent = t || '';
+  if (lockOn()) { NATIVE.bioForget(); keep('geolingo-finger', null); } $('#finger').hidden = true;
+  S.log = []; save(); authMode(false); show('auth'); $('#authNote').textContent = t || '';
 }
 let signUp = true;
 function authMode(up) {
@@ -68,7 +99,7 @@ $('#authForm').onsubmit = async e => {
       }
     }
     setSession(await authCall('token?grant_type=password', {email, password}));
-    $('#password').value = ''; say(''); await enter();
+    $('#password').value = ''; say(''); keep('geolingo-known', 1); await enter();
   } catch (x) { say(!navigator.onLine || x instanceof TypeError ? 'You need internet to sign in.' : x.status === 429 ? 'Too many tries. Wait a minute.' : 'The email or password is not right.'); }
   finally { $('#authGo').disabled = false; }
 };
@@ -99,6 +130,24 @@ async function cameBack(url) { // from Google, or from a password reset email
   } catch { $('#authNote').textContent = 'Signing in did not finish. Try again.'; }
   return false;
 }
+// ---- First time on this phone: fingerprint, then natural voices ----
+async function welcome() {
+  if (!session || !profile) return;
+  if (canLock() && !lockOn() && !kept('geolingo-asked-finger')) {
+    keep('geolingo-asked-finger', 1);
+    if (await choose('Sign in with your fingerprint?', 'Next time, open GeoLingo with a touch instead of a password.', [['Use fingerprint', 'yes', 'main'], ['Not now', '']]) === 'yes') await setLock(true);
+  }
+  if (!aiKey && !kept('geolingo-asked-key') && at === 'home') { keep('geolingo-asked-key', 1); openKey(); }
+}
+function openKey() { $('#opts').close(); $('#ksNote').textContent = ''; $('#ksHand').hidden = true; show('key'); }
+$('#keyGuide').onclick = openKey;
+$('#ksLater').onclick = () => { S.laterAI = true; save(); goHome(); toast('You can do this later in Settings.'); };
+async function keyFrom(raw) { const ok = await useKey(raw); $('#ksNote').textContent = ok ? '' : $('#keyNote').textContent; if (ok) { $('#ksKey').value = ''; goHome(); toast('Natural voices are on.'); } }
+$('#ksPaste').onclick = async () => {
+  let t = ''; try { t = NATIVE?.clipboard ? NATIVE.clipboard() : await navigator.clipboard.readText(); } catch { $('#ksHand').hidden = false; $('#ksKey').focus(); $('#ksNote').textContent = 'Press and hold in the box, then tap Paste.'; return; }
+  $('#ksNote').textContent = 'Checking with Google…'; keyFrom(t);
+};
+$('#ksKey').oninput = e => { if (e.target.value.trim().length >= 30) keyFrom(e.target.value); };
 let newPassword = false;
 async function askNewPassword() {
   newPassword = false;
@@ -112,17 +161,35 @@ nlisten.link = m => cameBack(m.url).then(ok => ok && enter());
 
 // ---- Screens ----
 let at = '';
+function paintBars() { // the phone's own bars match the page
+  const c = at === 'auth' || $('#splash:not(.off)') ? '#142d2a' : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  $('meta[name=theme-color]').content = c; NATIVE?.ground?.(c);
+}
 function show(name) {
-  at = name;
+  at = name; paintBars();
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 's-' + name; });
   scrollTo(0, 0);
 }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => goHome(); });
 function goHome() { stopNear(); reset(); paintHome(); show('home'); }
-nlisten.back = () => {
-  const d = document.querySelector('dialog[open]'); if (d) return d.close();
-  if (at === 'chat') $('#chatBack').click(); else if (at === 'you' && profile) goHome(); else if (at === 'one' || at === 'net' || at === 'near') goHome(); else NATIVE?.leave();
-};
+// The phone's back button: close what is open, else the page before, and on the first page ask before leaving
+async function back() {
+  const d = document.querySelector('dialog[open]'); if (d) return d.close('');
+  if ($('#splash')) return;
+  if (at === 'chat') return $('#chatBack').click();
+  if (at === 'key') return $('#ksLater').click();
+  if (at === 'net' || at === 'near' || at === 'one' || (at === 'you' && profile)) return goHome();
+  if (await choose('Exit GeoLingo?', '', [['Exit', 'yes', 'main'], ['Stay', '']]) === 'yes') NATIVE ? (NATIVE.exit ? NATIVE.exit() : NATIVE.leave()) : leavePage();
+}
+nlisten.back = back;
+// In a browser or an installed web app, one spare history entry catches the back button
+let leaving = false;
+function guard() {
+  if (!$('#ask').open) leaving = false;
+  if (!NATIVE && !leaving && history.state !== 'in') history.pushState('in', ''); }
+function leavePage() { leaving = true; history.go(history.state === 'in' ? -2 : -1); setTimeout(() => toast('Press back once more to leave.'), 700); } // some browsers only let the person's own press leave
+addEventListener('pointerdown', guard); addEventListener('keydown', guard); // browsers only count entries added after a touch
+addEventListener('popstate', () => { if (!NATIVE && !leaving) back(); });
 const pretty = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
 const initial = n => [...(n || '?').trim()][0]?.toUpperCase() || '?';
 function paintHome() {
@@ -218,11 +285,13 @@ $('#youSave').onclick = async () => {
   try {
     const p = profile ? await db('profiles?select=code,name,lang,sex,pitch,voice&id=eq.' + session.id, {method: 'PATCH', body: row, headers: {Prefer: 'return=representation'}})
       : await db('profiles?select=code,name,lang,sex,pitch,voice', {method: 'POST', body: {id: session.id, ...row}, headers: {Prefer: 'return=representation'}});
-    const isNew = !profile; profile = p[0]; keep('omni-profile', profile); say(''); if (!isNew) toast('Saved.'); useProfile(); paintHome(); show('home'); startLive();
+    const isNew = !profile; profile = p[0]; keep('omni-profile', profile); say(''); if (!isNew) toast('Saved.'); useProfile(); paintHome(); show('home'); startLive(); if (isNew) welcome();
   } catch { say('Could not save. Check your internet and try again.'); }
   finally { $('#youSave').disabled = false; }
 };
-$('#signOut').onclick = async () => { try { await authCall('logout?scope=local', {}, await token()); } catch {} signedOut(); };
+$('#signOut').onclick = async () => {
+  if (lockOn()) { const a = await choose('Sign out?', 'You can come back with your fingerprint, or remove this account from the phone.', [['Lock with fingerprint', 'lock', 'main'], ['Sign out fully', 'out'], ['Cancel', '']]); if (!a) return; if (a === 'lock') { leaveChat(); stopNear(); stopLive(); session = null; return lockScreen(); } }
+  try { await authCall('logout?scope=local', {}, await token()); } catch {} signedOut(); };
 $('#deleteMe').onclick = async () => {
   if (await choose('Delete your account?', 'Your profile, your people and your online conversations will be erased. This cannot be undone.', [['Delete everything', 'yes', 'danger'], ['Keep my account', '']]) !== 'yes') return;
   try { await rpc('delete_me'); signedOut('Your account is deleted.'); } catch { toast('Could not delete it. Check your internet.'); }
@@ -388,9 +457,13 @@ nlisten.near = async m => {
 
 // ---- Start ----
 for (const b of document.querySelectorAll('.mic')) if (!b.innerHTML) b.innerHTML = MIC;
-authMode(true); bootEngine();
+authMode(!kept('geolingo-known') && !profile); bootEngine();
+// The splash stays long enough to be seen, and never holds up what loads behind it
+const splashed = new Promise(ok => setTimeout(() => { const s = $('#splash'); s?.classList.add('off'); paintBars(); setTimeout(() => s?.remove(), 400); ok(); }, Math.max(0, 2500 - performance.now())));
+splashed.then(() => { if (at === 'home') welcome(); });
 (async () => {
   if (await cameBack(location.href)) return enter();
+  if (lockOn()) { lockScreen(); await splashed; return unlockApp(); }
   if (!session) return show('auth');
   if (profile) { useProfile(); paintHome(); show('home'); } // open at once, then refresh from the account
   enterQuietly();
@@ -405,8 +478,7 @@ async function enterQuietly() {
 function look(l) {
   const dark = l === 'dark' || (l === 'auto' && (NATIVE?.night ? NATIVE.night() : matchMedia('(prefers-color-scheme:dark)').matches));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  $('meta[name=theme-color]').content = bg; NATIVE?.ground?.(bg);
+  paintBars();
   for (const b of $('#themes').children) b.setAttribute('aria-pressed', b.dataset.look === l);
 }
 const lookNow = () => { try { return localStorage.getItem('geolingo-look') || 'light'; } catch { return 'light'; } };
