@@ -1,5 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><title>Download check</title><pre id="o">running</pre><script>
-(async()=>{const o=document.getElementById('o');const L=[];const p=t=>{L.push(t);o.textContent=L.join('\n')};
-for(const [n,u] of Object.entries({vocabfile:'https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5d4cb145-1f61-4913-973f-d7643c06b917.spm',lex:'https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e69b3f71-49b1-4e61-83f5-2abf46666476.bin',piper:'https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx.json',piperbig:'https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx'}))try{const r=await fetch(u);const b=await r.arrayBuffer();p(n+' '+r.status+' '+r.type+' '+b.byteLength+' '+r.headers.get('content-type')+' '+new TextDecoder().decode(b.slice(0,80)).replace(/[^ -~]/g,'.'))}catch(e){p(n+' ERR '+e)}
-p('zstd '+(()=>{try{new DecompressionStream('zstd');return 1}catch{return 0}})());p('done')})()
-</script>
