@@ -393,3 +393,13 @@ async function enterQuietly() {
   try { const p = await db('profiles?select=code,name,lang,sex,pitch,voice&id=eq.' + session.id); if (p[0]) { profile = p[0]; keep('omni-profile', profile); if (at === 'home') { useProfile(); paintHome(); } } } catch {}
   if (session) startLive();
 }
+
+// ---- Colours ----
+function theme(t) {
+  document.documentElement.dataset.theme = t;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  $('meta[name=theme-color]').content = bg; NATIVE?.ground?.(bg);
+  for (const b of $('#themes').children) b.setAttribute('aria-pressed', b.dataset.theme === t);
+}
+for (const b of $('#themes').children) b.onclick = () => { theme(b.dataset.theme); try { localStorage.setItem('geolingo-theme', b.dataset.theme); } catch {} };
+theme(document.documentElement.dataset.theme || 'calm');

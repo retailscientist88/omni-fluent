@@ -5,11 +5,12 @@
 <title>Geolingo</title>
 <meta name="description" content="Speak your language and be heard in another: on one phone, online, or with a phone nearby.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#f8fafc">
+<meta name="theme-color" content="#f0f9ff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('geolingo-theme') || 'calm'; } catch {}</script>
 </head>
 <body>
 
@@ -123,6 +124,8 @@
 
 <dialog id="opts" aria-labelledby="ot">
   <div class="top"><h2 id="ot">Settings</h2><button id="done">Done</button></div>
+  <h3 class="lh">Colours</h3>
+  <div class="themes" id="themes" role="group" aria-label="Colours"><button type="button" data-theme="calm"><i style="background:linear-gradient(135deg,#2563EB 50%,#0D9488 50% 78%,#FDBA74 78%)"></i>Calm blue</button><button type="button" data-theme="indigo"><i style="background:linear-gradient(135deg,#4338CA 50%,#14B8A6 50% 78%,#F59E0B 78%)"></i>Indigo</button><button type="button" data-theme="forest"><i style="background:linear-gradient(135deg,#142D2A 50%,#347C69 50% 78%,#D4B483 78%)"></i>Forest</button><button type="button" data-theme="playful"><i style="background:linear-gradient(135deg,#7C3AED 50%,#FB7185 50% 78%,#FBBF24 78%)"></i>Playful violet</button><button type="button" data-theme="warm"><i style="background:linear-gradient(135deg,#C2593D 50%,#264653 50% 78%,#E9C46A 78%)"></i>Terracotta</button></div>
   <div class="smart card">
     <h3>Smart mode</h3>
     <p>Google's Gemini listens to your recording, so it hears tone and questions, and speaks with natural voices. Offline, the app's own translator takes over.</p>

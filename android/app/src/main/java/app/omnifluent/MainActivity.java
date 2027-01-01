@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     FrameLayout root = new FrameLayout(this);
-    root.setBackgroundColor(Color.parseColor("#F8FAFC"));
+    root.setBackgroundColor(Color.parseColor("#F0F9FF"));
     web = new WebView(this);
     web.setBackgroundColor(Color.TRANSPARENT);
     root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -316,6 +316,12 @@ public class MainActivity extends Activity {
       android.content.ClipData d = c == null ? null : c.getPrimaryClip();
       CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).getText();
       return t == null ? "" : t.toString();
+    }
+    @SuppressWarnings("deprecation") @JavascriptInterface public void ground(String c) { // the colour behind the system bars
+      main.post(() -> {
+        if (web == null) return;
+        try { int k = Color.parseColor(c); ((View) web.getParent()).setBackgroundColor(k); getWindow().setStatusBarColor(k); getWindow().setNavigationBarColor(k); } catch (IllegalArgumentException ignored) { }
+      });
     }
     @JavascriptInterface public void leave() { main.post(() -> moveTaskToBack(true)); }
     @JavascriptInterface public void nearStart(String name) { main.post(() -> MainActivity.this.nearStart(name)); }
