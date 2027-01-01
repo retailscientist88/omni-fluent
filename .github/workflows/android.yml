@@ -1,0 +1,35 @@
+name: Android app
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'index.html', 'style.css', 'app.js', 'ui.js', 'engine/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+  schedule: [{cron: '17 3 * * 1,4'}] # keeps the signing key below from expiring
+permissions: {contents: write}
+concurrency: {group: android, cancel-in-progress: false}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Every version must be signed with the same key, or phones refuse the update.
+      # It is made once and kept in this repository's private build cache.
+      - id: key
+        uses: actions/cache@v4
+        with: {path: ~/omni.jks, key: omni-signing-key-1}
+      - if: steps.key.outputs.cache-hit != 'true'
+        run: keytool -genkeypair -keystore ~/omni.jks -storepass omnifluent -alias omni -keypass omnifluent -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Omni Fluent"
+      - if: github.event_name != 'schedule'
+        uses: actions/checkout@v4
+      - if: github.event_name != 'schedule'
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - if: github.event_name != 'schedule'
+        uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - if: github.event_name != 'schedule'
+        run: KEYSTORE=$HOME/omni.jks BUILD_NUMBER=${{ github.run_number }} gradle -p android :app:assembleRelease --no-daemon --stacktrace
+      - if: github.event_name != 'schedule'
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          mv android/app/build/outputs/apk/release/app-release.apk omni-fluent.apk
+          gh release create "v1.${{ github.run_number }}" omni-fluent.apk --latest --title "Omni Fluent 1.${{ github.run_number }}" --notes "Android app. Open omni-fluent.apk on the phone to install it."

@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+
+// The app shows the same pages as the web app, copied in at build time
+def web = layout.buildDirectory.dir('web')
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from(rootDir.parentFile) { include 'index.html', 'style.css', 'app.js', 'ui.js', 'icon-192.png', 'engine/**' }
+    into web.map { it.dir('www') }
+}
+android {
+    namespace 'app.omnifluent'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.omnifluent'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1') as int)
+        versionName '1.' + (System.getenv('BUILD_NUMBER') ?: '0')
+    }
+    signingConfigs { shared { storeFile file(System.getenv('KEYSTORE') ?: 'none.jks'); storePassword 'omnifluent'; keyAlias 'omni'; keyPassword 'omnifluent' } }
+    buildTypes { release { signingConfig signingConfigs.shared; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDir(web)
+    lint { checkReleaseBuilds false }
+}
+tasks.named('preBuild').configure { dependsOn copyWeb }
+dependencies { implementation 'com.google.android.gms:play-services-nearby:19.3.0' }
