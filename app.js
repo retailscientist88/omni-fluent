@@ -64,9 +64,10 @@ const MIC = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke=
 const STOP = '<svg width="30" height="30" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>';
 
 const KEY = 'voice-translator-web-1';
-let S = {A:'en-US', B:'ar-AE', face:false, log:[], va:'auto', vb:'auto', free:true, wait:5, own:'f', how:'auto', later:false, fullTry:false, fullBad:false, laterAI:false, noG:false, v:0};
+let S = {A:'en-US', B:'ar-AE', face:false, log:[], va:'auto', vb:'auto', free:true, wait:1.5, own:'f', how:'auto', later:false, fullTry:false, fullBad:false, laterAI:false, noG:false, v:0};
 try { S = {...S, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
 if (S.v < 2) { S.noG = S.how === 'packs'; S.how = 'auto'; S.v = 2; } // one rule now: online first, offline as the backup
+if (S.v < 3) { if (S.wait === 5) S.wait = 1.5; S.v = 3; } // five seconds of silence made every turn slow
 if (S.fullTry) { S.fullTry = false; S.fullBad = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
@@ -264,14 +265,61 @@ async function playBytes(make, ms, adjust) {
   try { await Promise.race([job, stopped]); } finally { clearTimeout(late); webCut = null; }
 }
 const unbase = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer;
-const webSpeak = (text, g, name) => playBytes(async signal => {
-  const res = await fetch(GEMINI + 'gemini-3.8-flash-lite-tts:generateContent', {method: 'POST', signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': aiKey},
-    body: JSON.stringify({contents: [{role: 'user', parts: [{text, speech_metadata: {style: 'natural, relaxed, everyday conversation'}}]}], generationConfig: {responseModalities: ['AUDIO'], speechConfig: {voiceConfig: {voice: name || nearVoice(g)}}}})});
-  if (!res.ok) throw Error('online voice ' + res.status);
-  const part = ((await res.json()).candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
-  if (!part) throw Error('online voice was empty');
-  return unbase(part.inlineData.data);
-}, 12000);
+// The voice arrives in small pieces and starts with the first one. It can be asked for early, while the person is still pausing.
+function voiceStream(text, voice) {
+  const ctl = new AbortController(), v = {text, voice, q: [], end: false, err: null, wake() {}, stop() { ctl.abort(); }};
+  (async () => {
+    const res = await fetch(GEMINI + 'gemini-3.8-flash-lite-tts:streamGenerateContent?alt=sse', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': aiKey},
+      body: JSON.stringify({contents: [{role: 'user', parts: [{text, speech_metadata: {style: 'natural, relaxed, everyday conversation'}}]}], generationConfig: {responseModalities: ['AUDIO'], speechConfig: {voiceConfig: {voice}}}})});
+    if (!res.ok) throw Error('online voice ' + res.status);
+    const rd = res.body.getReader(), dec = new TextDecoder(); let txt = '', odd = new Uint8Array(0), first = true;
+    const take = line => {
+      if (!line.startsWith('data:')) return;
+      let d; try { d = JSON.parse(line.slice(5)); } catch { return; }
+      for (const p of d.candidates?.[0]?.content?.parts || []) if (p.inlineData?.data) {
+        let b = new Uint8Array(unbase(p.inlineData.data));
+        if (first && b.length > 44 && b[0] === 82 && b[1] === 73) b = b.slice(44); // a WAV header
+        first = false;
+        const all = new Uint8Array(odd.length + b.length); all.set(odd); all.set(b, odd.length);
+        const n = all.length >> 1, view = new DataView(all.buffer), f = new Float32Array(n);
+        for (let i = 0; i < n; i++) f[i] = view.getInt16(i * 2, true) / 32768;
+        odd = all.slice(n * 2);
+        if (n) { v.q.push({f, rate: +(/rate=(\d+)/.exec(p.inlineData.mimeType || '') || [0, 24000])[1]}); v.wake(); }
+      }
+    };
+    for (;;) {
+      const {done, value} = await rd.read();
+      txt += done ? '\n' : dec.decode(value, {stream: true});
+      const lines = txt.split(/\r?\n/); txt = lines.pop(); lines.forEach(take);
+      if (done) break;
+    }
+  })().catch(e => { v.err = e; }).finally(() => { v.end = true; v.wake(); });
+  return v;
+}
+let early = null; // a voice asked for before its turn
+async function webSpeak(text, g, name) {
+  const voice = name || nearVoice(g);
+  const v = early?.text === text && early.voice === voice && !early.err ? early : voiceStream(text, voice);
+  if (early && early !== v) early.stop(); early = null;
+  actx ||= new AudioContext();
+  if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(ok => setTimeout(ok, 800))]);
+  if (actx.state !== 'running') { v.stop(); throw Error('tap'); }
+  let cut = false, played = false, at = 0;
+  const stop = webCut = () => { cut = true; v.stop(); v.wake(); };
+  const late = setTimeout(() => { if (!played) { v.err = Error('online voice was slow'); v.end = true; v.stop(); v.wake(); } }, 7000);
+  try {
+    while (!cut) {
+      const x = v.q.shift();
+      if (!x) { if (v.end) break; await new Promise(ok => { v.wake = ok; }); continue; }
+      const buf = actx.createBuffer(1, x.f.length, x.rate); buf.copyToChannel(x.f, 0);
+      const n = actx.createBufferSource(); n.buffer = buf; n.connect(actx.destination);
+      at = Math.max(at, actx.currentTime + (played ? .02 : .12)); n.start(at); at += buf.duration; playing.push(n); played = true;
+    }
+    if (!cut && !played) throw v.err || Error('online voice was empty');
+    while (!cut && actx.currentTime < at) await new Promise(ok => { v.wake = ok; setTimeout(ok, 1000 * (at - actx.currentTime) + 20); });
+  } finally { clearTimeout(late); if (webCut === stop) webCut = null; }
+}
+const castFor = (s, g) => (s.k === 'A' && profile?.voice) || (c => { castVoice = ''; const n = nearVoice(g); castVoice = c; return n; })(castVoice);
 
 // ---- The Android app: the phone's own voices, listening and nearby phones ----
 const nwait = new Map(); let nid = 0;
@@ -462,7 +510,7 @@ async function showPack() { // the bar under the title: what the chosen language
   if (online() && !aiKey && !S.laterAI) {
     bar.hidden = false; $('#bar').hidden = true; todo = 'ai';
     $('#get').hidden = $('#later').hidden = false; $('#get').textContent = 'Set up'; $('#later').textContent = 'Not now';
-    $('#need').textContent = 'Smart mode translates far better and hears questions in your tone. It needs internet and a free Google key.';
+    $('#need').textContent = 'Get better, faster translation and natural voices with a free Google key.';
     return;
   }
   if (google === 'get') {
@@ -583,9 +631,18 @@ let thinking = 'minimal', plainNext = false; // plainNext: after a failure, the 
 const online = () => S.how !== 'offline' && navigator.onLine;
 let aiRest = 0; // after Google refuses, leave it alone for five minutes
 const smart = () => online() && !!aiKey && Date.now() > aiRest;
-async function gemini(parts, signal) {
+async function gemini(parts, signal) { // if the better model is slow, the faster one starts too, and the first answer wins
+  const ctl = new AbortController(), off = () => ctl.abort(); signal.addEventListener('abort', off);
+  let wake; const slow = new Promise(ok => { wake = ok; }); const t = setTimeout(wake, 2200);
+  const a = geminiWith([MODELS[0]], parts, ctl.signal); a.catch(wake);
+  const b = slow.then(() => geminiWith([MODELS[1]], parts, ctl.signal));
+  try { return await Promise.any([a, b]); }
+  catch (e) { if (signal.aborted) throw signal.reason; throw e.errors?.find(x => x.message === 'key') || e.errors?.[0] || e; }
+  finally { clearTimeout(t); ctl.abort(); signal.removeEventListener('abort', off); }
+}
+async function geminiWith(models, parts, signal) {
   let fail = 'no answer';
-  for (const model of MODELS) for (let tries = 0; tries < 3; tries++) {
+  for (const model of models) for (let tries = 0; tries < 3; tries++) {
     const body = {
       contents: [{role: 'user', parts}],
       generationConfig: {
@@ -638,8 +695,22 @@ async function record(s) {
   l.opening = true; // the silence countdown waits for the mic
   const chunks = [], recent = []; let size = 2048, lastVoice = 0, peak = 0, sound = false;
   const shut = () => { clearTimeout(watch); stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}); s.mic.style.removeProperty('--lvl'); };
+  let ahead = null, tries = 0; // the translation begun during a pause, in case the person has finished
+  const drop = () => { if (!ahead) return; ahead.ctl.abort(); ahead.voice?.stop(); ahead = null; };
+  const begin2 = () => {
+    tries++;
+    const me = ahead = {ctl: new AbortController(), at: lastVoice, voice: null}, wav = build(), g = voiceOf(s), to = other(s);
+    me.turn = aiTurn(lang(s), lang(to), g, {text: '', wav}, me.ctl.signal);
+    me.turn.then(a => { if (ahead === me && a.translation && !remote && !me.ctl.signal.aborted && Date.now() > webRest) me.voice = voiceStream(a.translation, castFor(s, g)); }).catch(() => {});
+  };
   const close = () => {
-    const rate = ctx?.sampleRate; shut();
+    const rate = ctx?.sampleRate; shut(rate);
+    const out = build();
+    if (ahead && ahead.at === lastVoice && out) { l.ahead = ahead; ahead = null; } else drop();
+    return out;
+  };
+  const build = () => {
+    const rate = ctx?.sampleRate;
     // Not sure anyone spoke? If there was any sound above the room, let Gemini decide.
     if (!chunks.length || (!l.spoke && peak < Math.max(.0015, Math.min(...recent) * 1.6))) return '';
     const keep = l.spoke ? chunks.slice(0, lastVoice + 6) : chunks; // drop the silence at the end
@@ -654,9 +725,9 @@ async function record(s) {
     if (gain > 1) for (let i = 0; i < out.length; i++) out[i] *= gain;
     return toWav([out], 16000);
   };
-  l.drop = shut;
+  l.drop = () => { drop(); shut(); };
   const useBackup = () => { // never leave someone talking to a mic that hears nothing
-    shut(); if (live !== l) return;
+    drop(); shut(); if (live !== l) return;
     finish(''); plainNext = true; listen(s);
   };
   try {
@@ -678,6 +749,8 @@ async function record(s) {
       peak = Math.max(peak, e);
       const talking = e > Math.max(.003, Math.min(.04, Math.min(...recent) * 2.5)); // louder than the quietest recent moment
       s.mic.style.setProperty('--lvl', Math.min(1, Math.sqrt(e) * 2.5).toFixed(2));
+      if (talking && ahead && l.loud > 0) drop(); // still speaking
+      if (!talking && l.spoke && !ahead && tries < 3 && Date.now() - l.heard > 550 && S.wait > .8) begin2();
       if (talking) { l.heard = Date.now(); l.loud = (l.loud || 0) + 1; lastVoice = chunks.length; if (l.loud > 2) l.spoke = true; }
       else if (!l.spoke) { l.loud = 0; if (chunks.length > 80) { chunks.shift(); lastVoice = 0; } }
       if (chunks.length > 470) l.stop(); // one minute
@@ -745,7 +818,7 @@ async function throughWeb(text, from, to, signal) {
 }
 let remote = null; // the person at the other end, when this is not a shared-phone conversation
 let job = null, byMic = null; // byMic: the translation that came from speech, not typing
-async function translate(s, wav) {
+async function translate(s, wav, ahead) {
   let text = s.text.value.trim();
   if (!text && !wav) return;
   const o = other(s), from = lang(s), to = lang(o);
@@ -757,7 +830,8 @@ async function translate(s, wav) {
   try {
     let out = '';
     if (wav || smart()) try {
-      const a = await aiTurn(from, to, voiceOf(s), {text, wav}, me.signal);
+      me.signal.addEventListener('abort', () => { ahead?.ctl.abort(); ahead?.voice?.stop(); });
+      const a = await (ahead ? ahead.turn.catch(e => { if (me.signal.aborted || /^(key|limit)$/.test(e.message)) throw e; return aiTurn(from, to, voiceOf(s), {text, wav}, me.signal); }) : aiTurn(from, to, voiceOf(s), {text, wav}, me.signal));
       if (job !== me) return;
       if (wav && !a.heard) { note(o); return note(s, 'I did not catch that. Tap the mic and try again.'); }
       if (wav) { text = a.heard; s.text.value = text; }
@@ -781,10 +855,10 @@ async function translate(s, wav) {
     S.log = S.log.slice(-100);
     save();
     if (remote) return sendTurn(text, out);
-    castVoice = o.cast;
+    castVoice = o.cast; if (ahead?.voice) { early = ahead.voice; ahead = null; }
     speak(o, out, to.code, g).then(async ended => {
       if (!ended || !S.free || byMic !== me) return;
-      await new Promise(ok => setTimeout(ok, 400)); // so the mic does not hear the tail of the translation
+      await new Promise(ok => setTimeout(ok, 250)); // so the mic does not hear the tail of the translation
       if (job === me && !live && !check && !document.hidden && !document.querySelector('dialog[open]')) listen(o);
     });
   } catch (e) {
@@ -822,6 +896,7 @@ function mark(s, on) {
   s.el.classList.toggle('on', on);
   s.mic.innerHTML = on ? STOP : MIC;
 }
+const pause = l => 1000 * (l.done || l.guess || l.spoke ? S.wait : Math.max(7, S.wait)); // time to start speaking, then a short pause ends the turn
 function begin(s, kind, stop) {
   live = {s, kind, stop, done:'', guess:'', heard:Date.now(), show(g) { this.heard = Date.now(); this.guess = g; s.text.value = (this.done + ' ' + g).trim(); }};
   s.go.hidden = s.play.hidden = s.ask.hidden = true; // what was translated for this person stays readable until they speak
@@ -831,9 +906,9 @@ function begin(s, kind, stop) {
   l.tick = setInterval(() => {
     if (live !== l) return clearInterval(l.tick);
     if (l.opening) { l.heard = Date.now(); if (s.say.textContent !== 'Opening the mic…') note(s, 'Opening the mic…'); return; }
-    const left = S.wait * 1000 - (Date.now() - l.heard);
+    const left = pause(l) - (Date.now() - l.heard);
     if (left <= 0) { clearInterval(l.tick); return l.stop(); }
-    const t = left <= S.wait * 600 && (l.done || l.guess || l.spoke) ? `${remote ? 'Sending' : 'Translating'} in ${Math.ceil(left / 1000)}…` : 'Listening…';
+    const t = left <= S.wait * 600 && (l.done || l.guess || l.spoke) ? (S.wait > 2 ? `${remote ? 'Sending' : 'Translating'} in ${Math.ceil(left / 1000)}…` : remote ? 'Sending…' : 'Translating…') : 'Listening…';
     if (s.say.textContent !== t) note(s, t);
   }, 200);
   return l;
@@ -845,7 +920,7 @@ function finish(msg) {
   mark(l.s, false);
   const g = l.meter?.stop();
   if (g) { l.s.heardAs = g; paint(); }
-  if (l.kind === 'ai' && l.wav) { note(l.s); translate(l.s, l.wav); byMic = job; }
+  if (l.kind === 'ai' && l.wav) { note(l.s); translate(l.s, l.wav, l.ahead); byMic = job; }
   else if ((l.done + l.guess).trim()) { note(l.s); translate(l.s); byMic = job; }
   else note(l.s, msg ?? 'I did not hear anything. Tap the mic and try again.');
 }
@@ -894,7 +969,7 @@ async function listen(s) {
         try { r.start(); return; } catch {}
       }
       // Browsers often stop at the first short pause: carry on until the silence is long enough
-      if (!ending && (!err || err === 'no-speech') && Date.now() - l.heard < S.wait * 1000) {
+      if (!ending && (!err || err === 'no-speech') && Date.now() - l.heard < pause(l)) {
         const heard = l.heard;
         base = l.done = (l.done + ' ' + l.guess).trim(); l.guess = ''; err = '';
         r.onstart = () => { l.heard = heard; };

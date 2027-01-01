@@ -1,4 +1,4 @@
-# Geolingo
+# GeoLingo
 Voice translator
 
 Voice translator for Android, with a web version. Create an account, save your mother tongue and voice, then talk:
@@ -24,3 +24,4 @@ Web version: https://retailscientist88.github.io/omni-fluent/ (Chrome recommende
 
 - **Accounts and online messages** are in Supabase (see `supabase/`). Only the public key is in the code; database rules protect the data. Voice recordings are never stored, only the measured pitch and chosen voice. Messages are kept for 30 days.
 - **Android app:** `android/` wraps the same pages and adds the phone's voices, its speech recognition and Google's Nearby Connections. `.github/workflows/android.yml` builds and releases it after each change.
+- **Lettering:** Manrope and Inter (SIL Open Font License 1.1), Latin subsets in `manrope.woff` and `inter.woff`.

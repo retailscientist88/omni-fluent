@@ -1,5 +1,5 @@
 // The account, the screens, and talking with other phones. app.js does the listening, translating and speaking.
-const APP = 'Geolingo'; // the name people see: change it here, in index.html, manifest.webmanifest and android/app/src/main/res/values/strings.xml
+const APP = 'GeoLingo'; // the name people see: change it here, in index.html, manifest.webmanifest and android/app/src/main/res/values/strings.xml
 const SB = 'https://ofwwrrzsrsmvvxeghlnz.supabase.co', SBKEY = 'sb_publishable_QmDhTjyJ2ThXS9Zs4DURJg_7Dx4bbEn'; // made to be public: the database rules protect the data
 const HOMEPAGE = 'https://retailscientist88.github.io/omni-fluent/';
 document.title = APP; document.querySelectorAll('.brand').forEach(e => { e.textContent = APP; });
@@ -154,7 +154,7 @@ async function enter() { // after signing in, or on opening the app
   } catch (e) { if (!session) return; if (!profile) { show('auth'); $('#authNote').textContent = 'Could not load your profile. Check your internet.'; return; } } // offline: use what this phone remembers
   useProfile(); paintHome(); show('home'); startLive();
 }
-$('#goOne').onclick = () => { unlock(); reset(); show('one'); };
+$('#goOne').onclick = () => { unlock(); reset(); show('one'); firstTime('one'); };
 
 // ---- Your profile, and reading your voice ----
 const NUMBERS = '1   2   3   4   5   6   7   8   9   10';
@@ -323,7 +323,7 @@ function paintPeople() {
   $('#recent').replaceChildren(...open.slice(0, 4).map(l => person(l, true))); $('#recentTitle').hidden = !open.length;
   const n = ask.length + [...unreadBy.values()].reduce((a, b) => a + b, 0); $('#netDot').hidden = !n; $('#netDot').textContent = n;
 }
-$('#goNet').onclick = () => { unlock(); show('net'); $('#findNote').textContent = navigator.onLine ? '' : 'You are offline. Online conversations need internet.'; loadLinks(); };
+$('#goNet').onclick = () => { unlock(); show('net'); $('#findNote').textContent = navigator.onLine ? '' : 'You are offline. Online conversations need internet.'; loadLinks(); firstTime('net'); };
 $('#findForm').onsubmit = async e => {
   e.preventDefault(); const say = t => { $('#findNote').textContent = t; }, code = $('#findCode').value.replace(/[^a-z0-9]/gi, '');
   if (code.length !== 8) return say('An account ID has 8 letters and numbers.');
@@ -353,8 +353,9 @@ let nearOn = false, nearPeer = null;
 $('#goNear').onclick = () => {
   unlock(); show('near'); $('#nearList').textContent = ''; $('#getApp').hidden = !!NATIVE;
   if (!NATIVE) { $('#nearNote').textContent = /Android/i.test(navigator.userAgent) ? 'Nearby uses Bluetooth, which needs the Android app on both phones.' : 'Nearby uses Bluetooth between two Android phones with the app installed.'; return; }
-  nearOn = true; $('#nearNote').textContent = 'Looking for phones nearby. Open Nearby on the other phone too.';
+  nearOn = true; $('#nearNote').textContent = 'Looking for phones nearby. Open Talk nearby on the other phone too.';
   NATIVE.nearStart(JSON.stringify([profile.name.slice(0, 24), profile.lang]));
+  firstTime('near');
 };
 function stopNear() { if (nearOn || nearPeer) { nearOn = false; nearPeer = null; NATIVE?.nearStop(); } }
 const nearName = t => { try { const [n, l] = JSON.parse(t); return {name: clean(n, 24) || 'A phone', lang: LANGS.some(x => x.code === l) ? l : ''}; } catch { return {name: 'A phone', lang: ''}; } };
@@ -394,12 +395,35 @@ async function enterQuietly() {
   if (session) startLive();
 }
 
-// ---- Colours ----
-function theme(t) {
-  document.documentElement.dataset.theme = t;
+// ---- Light and dark ----
+function look(l) {
+  const dark = l === 'dark' || (l === 'auto' && (NATIVE?.night ? NATIVE.night() : matchMedia('(prefers-color-scheme:dark)').matches));
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   $('meta[name=theme-color]').content = bg; NATIVE?.ground?.(bg);
-  for (const b of $('#themes').children) b.setAttribute('aria-pressed', b.dataset.theme === t);
+  for (const b of $('#themes').children) b.setAttribute('aria-pressed', b.dataset.look === l);
 }
-for (const b of $('#themes').children) b.onclick = () => { theme(b.dataset.theme); try { localStorage.setItem('geolingo-theme', b.dataset.theme); } catch {} };
-theme(document.documentElement.dataset.theme || 'calm');
+const lookNow = () => { try { return localStorage.getItem('geolingo-look') || 'light'; } catch { return 'light'; } };
+for (const b of $('#themes').children) b.onclick = () => { try { localStorage.setItem('geolingo-look', b.dataset.look); } catch {} look(b.dataset.look); };
+look(lookNow());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && lookNow() === 'auto') look('auto'); });
+
+// ---- How each way of talking works: shown once the first time, and behind the ? after that ----
+const HOW = {
+  one: ['Share this phone', 'For two people in the same place.', ['Choose their language at the top. Yours is already set.', 'Tap your mic and speak. When you pause, the phone says it in their language.', 'Their mic then opens by itself, so they can answer.'], 'Sitting opposite each other? Tap Flip and their half turns to face them. Without internet, download both languages first.'],
+  net: ['Talk online', 'For two people in different places.', ['Ask for their account ID, type it in and tap Ask. Or share your own ID from the home screen.', 'They accept once. After that, they stay in your list.', 'Tap Talk, then the mic. They hear you in their language, and you hear them in yours.'], 'You both need an account and internet. Messages are kept for 30 days.'],
+  near: ['Talk nearby', 'For two people close together without internet.', ['Turn on Bluetooth and open Talk nearby on both phones.', 'Tap their name, and check that both phones show the same code.', 'Tap the mic and speak. Each phone says it in its owner\'s language.'], 'You both need the Android app. Before you go offline, sign in and download both languages.']
+};
+function howTo(k) {
+  const [t, who, steps, tip] = HOW[k] || ['Which one should I use?'];
+  $('#howTitle').textContent = t;
+  const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+  const box = $('#howBody'); box.textContent = '';
+  if (steps) { const ol = document.createElement('ol'); steps.forEach(x => ol.append(el('li', x))); box.append(el('p', who, 'who2'), ol, el('p', tip, 'tip')); }
+  else for (const [q, a] of [['You are face to face, with one phone', 'Share this phone'], ['They are in another place', 'Talk online'], ['You are close by, with no internet', 'Talk nearby']]) { const p = document.createElement('p'); p.className = 'pair'; p.append(el('span', q), el('b', a)); box.append(p); }
+  $('#guide').showModal();
+}
+function firstTime(k) { let seen = ''; try { seen = localStorage.getItem('geolingo-seen') || ''; if (!seen.includes(k + ';')) localStorage.setItem('geolingo-seen', seen + k + ';'); } catch { return; } if (!seen.includes(k + ';')) howTo(k); }
+$('#howOk').onclick = () => $('#guide').close();
+$('#help').onclick = () => howTo();
+for (const b of document.querySelectorAll('[data-how]')) b.onclick = () => howTo(b.dataset.how);

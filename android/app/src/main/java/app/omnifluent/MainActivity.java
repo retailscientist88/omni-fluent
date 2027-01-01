@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     FrameLayout root = new FrameLayout(this);
-    root.setBackgroundColor(Color.parseColor("#F0F9FF"));
+    root.setBackgroundColor(Color.parseColor("#F8F7F2"));
     web = new WebView(this);
     web.setBackgroundColor(Color.TRANSPARENT);
     root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     try {
       if (p.contains("..")) throw new FileNotFoundException();
       InputStream in = getAssets().open("www" + p);
-      String type = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".wasm") ? "application/wasm" : p.endsWith(".svg") ? "image/svg+xml" : p.endsWith(".png") ? "image/png" : "application/octet-stream";
+      String type = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".wasm") ? "application/wasm" : p.endsWith(".woff") ? "font/woff" : p.endsWith(".svg") ? "image/svg+xml" : p.endsWith(".png") ? "image/png" : "application/octet-stream";
       return new WebResourceResponse(type, type.startsWith("text") ? "utf-8" : null, 200, "OK", h, in);
     } catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", h, new ByteArrayInputStream(new byte[0])); }
   }
@@ -320,9 +320,12 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation") @JavascriptInterface public void ground(String c) { // the colour behind the system bars
       main.post(() -> {
         if (web == null) return;
-        try { int k = Color.parseColor(c); ((View) web.getParent()).setBackgroundColor(k); getWindow().setStatusBarColor(k); getWindow().setNavigationBarColor(k); } catch (IllegalArgumentException ignored) { }
+        try { int k = Color.parseColor(c); ((View) web.getParent()).setBackgroundColor(k); getWindow().setStatusBarColor(k); getWindow().setNavigationBarColor(k);
+          int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0), now = web.getSystemUiVisibility();
+          web.setSystemUiVisibility(Color.luminance(k) > .5f ? now | light : now & ~light); } catch (IllegalArgumentException ignored) { }
       });
     }
+    @JavascriptInterface public boolean night() { return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES; }
     @JavascriptInterface public void leave() { main.post(() -> moveTaskToBack(true)); }
     @JavascriptInterface public void nearStart(String name) { main.post(() -> MainActivity.this.nearStart(name)); }
     @JavascriptInterface public void nearStop() { main.post(MainActivity.this::nearStop); }

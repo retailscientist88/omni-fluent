@@ -2,7 +2,7 @@ name: Android app
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'index.html', 'style.css', 'hello.svg', 'app.js', 'ui.js', 'engine/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'index.html', 'style.css', 'hello.svg', 'manrope.woff', 'inter.woff', 'app.js', 'ui.js', 'engine/**', '.github/workflows/android.yml']
   workflow_dispatch:
   schedule: [{cron: '17 3 * * 1,4'}] # keeps the signing key below from expiring
 permissions: {contents: write}
@@ -34,4 +34,4 @@ jobs:
         run: |
           mv android/app/build/outputs/apk/release/app-release.apk geolingo.apk
           cp geolingo.apk voya.apk; cp geolingo.apk omni-fluent.apk # earlier links still work
-          gh release create "v1.${{ github.run_number }}" geolingo.apk voya.apk omni-fluent.apk --latest --title "Geolingo 1.${{ github.run_number }}" --notes "Android app. Open geolingo.apk on the phone to install it."
+          gh release create "v1.${{ github.run_number }}" geolingo.apk voya.apk omni-fluent.apk --latest --title "GeoLingo 1.${{ github.run_number }}" --notes "Android app. Open geolingo.apk on the phone to install it."
