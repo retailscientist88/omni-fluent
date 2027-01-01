@@ -127,7 +127,7 @@ const pretty = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
 const initial = n => [...(n || '?').trim()][0]?.toUpperCase() || '?';
 function paintHome() {
   $('#meFace').textContent = initial(profile.name); $('#meName').textContent = 'Hi ' + profile.name;
-  $('#openYou').setAttribute('aria-label', `Your profile: ${profile.name}, ${byCode(profile.lang).name}`);
+  $('#meInfo').textContent = `${byCode(profile.lang).name}${profile.sex ? (profile.sex === 'm' ? ', man\'s voice' : ', woman\'s voice') : ''}. Tap to change.`;
   $('#meCode').textContent = pretty(profile.code) || 'Ready when online';
   $('#aName').textContent = profile.name; $('#aLang').textContent = byCode(profile.lang).own;
   paintPeople();
