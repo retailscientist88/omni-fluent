@@ -121,7 +121,7 @@ dialog::backdrop{background:#1a0426b3}
   <label><span>Take turns automatically<small>After a translation is spoken, the other person's mic opens</small></span><input type="checkbox" id="free"></label>
   <label><span>Translate after a silence of</span><select id="wait"><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
   <label><span>Translate with</span><select id="how"><option value="auto">Best on this phone</option><option value="packs">The app's own packs</option><option value="online">Online service</option></select></label>
-  <p class="row"><span>The app's own voices<small>A man and a woman in 31 languages, including Arabic and Hindi. Computer-generated.</small></span><button id="voicesBtn">Download</button></p>
+  <p class="row"><span>Large voices, more natural<small>A real man and woman in 31 languages. Needs a newer phone. Without them, the app uses a small voice per language. All are computer-generated.</small></span><button id="voicesBtn">Download</button></p>
   <label><span>My phone's own voice sounds like<small>Only matters for languages the app's voices do not cover. Tap "Phone" to hear it.</small></span><select id="own"><option value="f">A woman</option><option value="m">A man</option></select></label>
   <p class="try"><button id="tryO">Phone</button><button id="tryM">Man</button><button id="tryF">Woman</button></p>
   <h2 class="lh">Languages on this phone</h2>
@@ -194,8 +194,9 @@ const MIC = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke=
 const STOP = '<svg width="30" height="30" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>';
 
 const KEY = 'voice-translator-web-1';
-let S = {A:'en-US', B:'ar-AE', face:false, log:[], va:'auto', vb:'auto', free:true, wait:5, own:'f', how:'auto', later:false};
+let S = {A:'en-US', B:'ar-AE', face:false, log:[], va:'auto', vb:'auto', free:true, wait:5, own:'f', how:'auto', later:false, fullTry:false, fullBad:false};
 try { S = {...S, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
+if (S.fullTry) { S.fullTry = false; S.fullBad = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 const side = {};
@@ -294,43 +295,91 @@ const kind = v => WOMEN.test(v.name) ? 'f' : MEN.test(v.name) ? 'm' : '';
 // ---- The app's own voices ----
 const SPOKEN = new Set('en ko ja ar bg cs da de el es et fi fr hi hr hu id it lt lv nl pl pt ro ru sk sl sv tr uk vi'.split(' '));
 const VOICE_MB = 207;
-let voices = false, vw = null, vcalls = new Map(), vnext = 0, actx = null, playing = [];
+const LITE = new Set('ar hi es fr de pt ru vi kn ta te bn mr gu ml pa ur fa tr id th pl uk nl'.split(' ')); // small voices, fetched when first needed
+let voices = false, vnext = 0, actx = null, playing = [], lite = new Set();
+const engines = {full: {file: 'engine/voice.js', w: null, calls: new Map()}, lite: {file: 'engine/voice-lite.js', w: null, calls: new Map()}};
+const base = code => code.split('-')[0];
 const speaks = code => SPOKEN.has(code.split('-')[0]);
-const readVoices = async () => { try { voices = !!await (await caches.open('omni-voice-1')).match(new URL('engine/voice/ready', location.href).href); } catch {} };
-function voiceAsk(type, args = {}, on = {}) {
-  if (!vw) {
-    vw = new Worker('engine/voice.js', {type: 'module'});
-    vw.onmessage = ({data: d}) => {
-      const c = vcalls.get(d.id); if (!c) return;
+const readVoices = async () => {
+  try { voices = !!await (await caches.open('omni-voice-1')).match(new URL('engine/voice/ready', location.href).href); } catch {}
+  try { lite = new Set((await (await caches.open('omni-lite-1')).keys()).map(r => r.url).filter(u => u.includes('/engine/lite/')).map(u => u.split('/lite/')[1])); } catch {}
+};
+function voiceAsk(type, args = {}, on = {}, which = 'full') {
+  const e = engines[which];
+  if (!e.w) {
+    const w = e.w = new Worker(e.file, {type: 'module'});
+    w.onmessage = ({data: d}) => {
+      const c = e.calls.get(d.id); if (!c) return;
       if (d.progress) return c.on.progress?.(d.progress);
       if (d.audio) return c.on.audio?.(d.audio, d.rate);
-      vcalls.delete(d.id); d.error ? c.no(Error(d.error)) : c.ok();
+      e.calls.delete(d.id); d.error ? c.no(Error(d.error)) : c.ok();
     };
-    vw.onerror = () => { const all = [...vcalls.values()]; vcalls.clear(); vw?.terminate(); vw = null; all.forEach(c => c.no(Error('engine'))); };
+    w.onerror = x => { x.preventDefault?.(); stopEngine(which, 'the voice engine could not start'); };
   }
   const id = ++vnext;
-  return new Promise((ok, no) => { vcalls.set(id, {ok, no, on}); vw.postMessage({id, type, ...args}); });
+  return new Promise((ok, no) => { e.calls.set(id, {ok, no, on}); e.w.postMessage({id, type, ...args}); });
+}
+function stopEngine(which, why) {
+  const e = engines[which], all = [...e.calls.values()];
+  e.calls.clear(); e.w?.terminate(); e.w = null; all.forEach(c => c.no(Error(why)));
 }
 function quiet() {
   for (const n of playing) { n.onended = null; try { n.stop(); } catch {} }
   playing = [];
-  if (vw) { vw.postMessage({id: ++vnext, type: 'stop'}); for (const c of vcalls.values()) c.cut?.(); }
+  for (const e of Object.values(engines)) if (e.w) { e.w.postMessage({id: ++vnext, type: 'stop'}); for (const c of e.calls.values()) c.cut?.(); }
 }
-async function appSpeak(text, code, g) {
-  if (!voices || !speaks(code)) throw Error('no voice');
+function voicePitch(x, rate) { // the pitch of a finished recording
+  const n = Math.round(rate / 9), f = [];
+  for (let i = 0; i + n < x.length && f.length < 40; i += n) { const p = pitchOf(x.subarray(i, i + n), rate); if (p) f.push(p); }
+  return f.length > 2 ? f.sort((a, b) => a - b)[f.length >> 1] : 0;
+}
+// Plays speech from one of the app's engines. Fails with a reason if nothing can be heard.
+async function play(which, text, code, g, onProgress) {
   actx ||= new AudioContext();
-  if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(ok => setTimeout(ok, 500))]);
-  if (actx.state !== 'running') throw Error('tap first');
-  let at = 0, tail = Promise.resolve(), cut;
+  if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(ok => setTimeout(ok, 800))]);
+  if (actx.state !== 'running') throw Error('tap');
+  let at = 0, tail = Promise.resolve(), cut, heard = false, shift = 0, late;
   const stopped = new Promise(ok => { cut = ok; });
-  const job = voiceAsk('speak', {text, lang: code.split('-')[0], g}, {audio(data, rate) {
-    const b = actx.createBuffer(1, data.length, rate); b.copyToChannel(data, 0);
-    const n = actx.createBufferSource(); n.buffer = b; n.connect(actx.destination);
-    at = Math.max(at, actx.currentTime + .03); n.start(at); at += b.duration;
-    playing.push(n); tail = new Promise(ok => { n.onended = ok; });
-  }});
-  vcalls.get(vnext).cut = cut;
-  await Promise.race([job.then(() => tail), stopped]);
+  const tooLate = new Promise((_, no) => { late = ms => { clearTimeout(late.t); late.t = setTimeout(() => { if (!heard) { no(Error('the voice took too long')); stopEngine(which, 'the voice took too long'); } }, ms); }; });
+  late(45000);
+  const job = voiceAsk('speak', {text, lang: base(code), g}, {
+    progress(p) { late(45000); onProgress?.(p); },
+    audio(data, rate) {
+      heard = true;
+      if (which === 'lite' && !shift) { // one voice per language: move it towards a man's or a woman's pitch
+        const own = g && voicePitch(data, rate), fits = own && (own < SPLIT) === (g === 'm');
+        shift = !own || fits ? 1 : Math.min(1.28, Math.max(.78, (g === 'm' ? 118 : 205) / own));
+      }
+      const b = actx.createBuffer(1, data.length, rate); b.copyToChannel(data, 0);
+      const n = actx.createBufferSource(); n.buffer = b; n.playbackRate.value = shift || 1; n.connect(actx.destination);
+      at = Math.max(at, actx.currentTime + .03); n.start(at); at += b.duration / (shift || 1);
+      playing.push(n); tail = new Promise(ok => { n.onended = ok; });
+    }
+  }, which);
+  engines[which].calls.get(vnext).cut = () => { clearTimeout(late.t); cut(); };
+  try { await Promise.race([job.then(() => tail), stopped, tooLate]); } finally { clearTimeout(late.t); }
+  return true;
+}
+let why = '';
+async function appSpeak(text, code, g, s) {
+  const l = base(code), id = speakId;
+  why = '';
+  if (voices && speaks(code) && !S.fullBad) try {
+    S.fullTry = true; save(); // if the phone runs out of memory and reloads, this is still set, and the large voices are skipped
+    await play('full', text, code, g);
+    S.fullTry = false; save();
+    return;
+  } catch (e) { S.fullTry = false; save(); if (e.message === 'tap') throw e; why = e.message; stopEngine('full', why); if (id !== speakId) return; }
+  if (LITE.has(l) && (l !== 'en')) {
+    const first = !lite.has(l);
+    if (first && s) note(s, `Getting the ${byCode(code).name} voice, once only…`);
+    try {
+      await play('lite', text, code, g, p => { if (s && id === speakId) note(s, `Getting the ${byCode(code).name} voice, once only: ${mb(p.got)} of ${mb(p.total)}`); });
+      if (first) readVoices();
+      return;
+    } catch (e) { if (e.message === 'tap') throw e; why = e.message; if (first) readVoices(); if (id !== speakId) return; }
+  }
+  throw Error(why || 'no voice');
 }
 
 // ---- Speaking aloud ----
@@ -374,11 +423,11 @@ async function speak(s, text, code, g) {
   let msg = '';
   guessed = false;
   try {
-    try { await appSpeak(text, code, g); } catch { if (id === speakId) await deviceSpeak(text, code, g); }
-    if (guessed) msg = `Heard nothing? Your phone may not have ${byCode(code).name}. ${speaks(code) ? 'Add the voices in Settings.' : "Add it in your phone's text-to-speech settings."}`;
+    try { await appSpeak(text, code, g, s); } catch (e) { if (e.message === 'tap') throw e; if (id === speakId) { note(s, 'Speaking…'); await deviceSpeak(text, code, g); if (PHONE && base(code) !== 'en') guessed = true; } }
+    if (guessed) msg = `Heard nothing? Your phone may not have a ${byCode(code).name} voice.${speaks(code) && !voices ? ' Add the large voices in Settings.' : ''}${why ? ` (${why})` : ''}`;
   }
   catch {
-    if (id === speakId) msg = `Your phone has no ${byCode(code).name} voice yet. ${speaks(code) ? 'Add the voices in Settings.' : "Add it in your phone's text-to-speech settings."}`;
+    if (id === speakId) msg = why === '' && actx && actx.state !== 'running' ? 'Tap Play to hear it.' : `No ${byCode(code).name} voice would play.${speaks(code) && !voices ? ' Add the large voices in Settings.' : ''}${why ? ` (${why})` : ''}`;
   }
   s.speaking = false;
   s.play.textContent = 'Play';
@@ -471,10 +520,10 @@ async function showPack() { // the bar under the title: what the chosen language
     return;
   }
   const need = lacking();
-  if (!need.length && !voices && !S.later && [lang(side.A), lang(side.B)].some(l => speaks(l.code))) {
+  if (!need.length && !voices && !S.later && [lang(side.A), lang(side.B)].some(l => speaks(l.code) && !LITE.has(base(l.code)) && base(l.code) !== 'en')) {
     bar.hidden = false; $('#bar').hidden = true; todo = 'voices';
     $('#get').hidden = $('#later').hidden = false; $('#get').textContent = `Download ${VOICE_MB} MB`; $('#later').textContent = 'Not now';
-    $('#need').textContent = "Add the app's own voices: a man and a woman, in 31 languages.";
+    $('#need').textContent = "Your language needs the app's large voices to speak: a man and a woman, in 31 languages.";
     return;
   }
   bar.hidden = !need.length;
@@ -510,12 +559,12 @@ async function getVoices() {
   let bad = false;
   try { await voiceAsk('install', {}, {progress(n) { $('#bar').value = n / (VOICE_MB * 1e6); $('#need').textContent = n < VOICE_MB * .99e6 ? `Downloading voices: ${mb(n)} of ${VOICE_MB} MB` : 'Getting the voices ready…'; }}); }
   catch { bad = true; }
-  await readVoices();
+  await readVoices(); if (!bad) { S.fullBad = false; save(); }
   getting = null; listPacks(); await showPack();
   if (bad) { bar.hidden = false; todo = 'voices'; $('#get').hidden = false; $('#get').textContent = 'Try again'; $('#need').textContent = 'The voices did not finish. Check your internet and free space.'; }
 }
 async function dropVoices() {
-  vw?.terminate(); vw = null; vcalls.clear();
+  stopEngine('full', 'removed');
   await caches.delete('omni-voice-1'); await caches.delete('transformers-cache');
   voices = false; S.later = true; save(); listPacks(); showPack();
 }
@@ -531,6 +580,11 @@ async function getPacks(ls) {
     try { await ask('install', {pairs: both(l)}, p => { $('#bar').value = p.got / p.total; $('#need').textContent = `Downloading ${label}: ${mb(p.got)} of ${mb(p.total)}`; }); }
     catch (e) { problem = e.message === 'full' ? 'Your phone is out of space. Remove a language in Settings, then try again.' : `${l.name} did not finish. Check your internet and tap Download to carry on.`; break; }
     await readPacks(); listPacks();
+  }
+  if (!problem) for (const l of ls.length > 2 ? [] : ls) if (LITE.has(base(l.code)) && !lite.has(base(l.code))) {
+    $('#need').textContent = `Downloading the ${l.name} voice…`; $('#bar').value = 0;
+    try { await voiceAsk('install', {lang: base(l.code)}, {progress(p) { $('#bar').value = p.got / p.total; $('#need').textContent = `Downloading the ${l.name} voice: ${mb(p.got)} of ${mb(p.total)}`; }}, 'lite'); } catch {}
+    await readVoices();
   }
   getting = null; listPacks();
   await showPack();
@@ -776,7 +830,7 @@ $('#hist').onclick = () => { showLog(); $('#dlg').showModal(); };
 function tryVoice(g) {
   const l = lang(side.B).code.startsWith('en') ? lang(side.A) : lang(side.B);
   hush(); unlock();
-  (g ? appSpeak(l.tip || LANGS[0].tip, l.code, g) : Promise.reject()).catch(() => deviceSpeak(l.tip || LANGS[0].tip, l.code, g)).catch(() => {});
+  (g ? appSpeak(l.tip || LANGS[0].tip, l.code, g, side.A) : Promise.reject()).catch(() => deviceSpeak(l.tip || LANGS[0].tip, l.code, g)).catch(() => {});
 }
 $('#set').onclick = () => { $('#opts').showModal(); listPacks(); };
 $('#done').onclick = () => $('#opts').close();
