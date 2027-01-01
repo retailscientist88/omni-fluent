@@ -1,13 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Download check</title><pre id="o">running</pre><script>
 (async()=>{const o=document.getElementById('o');const L=[];const p=t=>{L.push(t);o.textContent=L.join('\n')};
-const S='https://firefox.settings.services.mozilla.com/v1/';let base='https://firefox-settings-attachments.cdn.mozilla.net/';
-try{const i=await(await fetch(S)).json();base=i.capabilities.attachments.base_url;p('base '+base)}catch(e){p('root ERR '+e)}
-for(const c of ['translations-models','translations-models-v2','translations-wasm','translations-wasm-v2'])try{
-const r=await fetch(S+'buckets/main/collections/'+c+'/records');const j=await r.json();const d=j.data||[];p('\n'+c+' '+r.status+' n='+d.length);
-if(c.includes('models')){const m={};for(const x of d){const k=(x.fromLang||x.sourceLanguage)+(x.toLang||x.targetLanguage);(m[k]??=new Set).add([x.version,x.architecture,x.filter_expression].filter(Boolean).join('|'))}p(Object.entries(m).map(([k,v])=>k+':'+[...v].join('/')).join(' ').slice(0,9000));
-p(JSON.stringify(d.filter(x=>(x.fromLang||x.sourceLanguage)=='en'&&(x.toLang||x.targetLanguage)=='hi')).slice(0,2500));
-const f=d.filter(x=>x.fileType=='lex')[0];const q=await fetch(base+f.attachment.location);const b=await q.arrayBuffer();p('FILE '+q.status+' '+b.byteLength+' of '+f.attachment.size+' head '+[...new Uint8Array(b,0,6)])}
-else p(JSON.stringify(d).slice(0,1500))}catch(e){p(c+' ERR '+e)}
-try{const r=await fetch('https://huggingface.co/rhasspy/piper-voices/resolve/main/voices.json');const j=await r.json();p('\nHF '+r.status+' '+Object.entries(j).filter(([k])=>/^(ar|hi|ml|te|ur|fa|zh|vi|id|ne|bn|ta)/.test(k)).map(([k,v])=>k+' '+v.num_speakers).join(', '))}catch(e){p('HF ERR '+e)}
-p('\ndone')})()
+for(const [n,u] of Object.entries({vocabfile:'https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5d4cb145-1f61-4913-973f-d7643c06b917.spm',lex:'https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e69b3f71-49b1-4e61-83f5-2abf46666476.bin',piper:'https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx.json',piperbig:'https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx'}))try{const r=await fetch(u);const b=await r.arrayBuffer();p(n+' '+r.status+' '+r.type+' '+b.byteLength+' '+r.headers.get('content-type')+' '+new TextDecoder().decode(b.slice(0,80)).replace(/[^ -~]/g,'.'))}catch(e){p(n+' ERR '+e)}
+p('zstd '+(()=>{try{new DecompressionStream('zstd');return 1}catch{return 0}})());p('done')})()
 </script>
