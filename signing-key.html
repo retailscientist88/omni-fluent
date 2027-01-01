@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>GeoLingo signing key</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<!-- This page cannot send anything anywhere: every connection is blocked -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<style>
+:root{--ink:#142d2a;--mute:#54665d}*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:var(--ink);font:16px/1.45 Inter,Roboto,system-ui,sans-serif}main{max-width:520px;margin:auto;padding:28px 20px 48px;display:grid;gap:14px}
+h1{font-size:25px;line-height:1.15;margin:0}p{margin:0;color:var(--mute)}section{background:#fff;border-radius:20px;padding:18px;display:grid;gap:10px}section.off{opacity:.4;pointer-events:none}h2{font-size:17px;margin:0}
+button,a.b{font:600 16px Inter,Roboto,system-ui,sans-serif;min-height:50px;border:0;border-radius:14px;background:var(--ink);color:#f8f7f2;display:grid;place-items:center;text-decoration:none;width:100%;cursor:pointer}button.s{background:#e6eae2;color:var(--ink)}button:disabled{opacity:.5}
+code{font:14px ui-monospace,monospace;background:#e6eae2;border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}.ok{color:#347c69;font-weight:600}ol{margin:0;padding-left:20px;color:var(--mute);display:grid;gap:4px}:focus-visible{outline:2px solid #d4b483;outline-offset:3px}
+</style></head><body><main>
+<h1>Make your signing key</h1>
+<p>It proves that updates come from you. It is made on this phone, and this page cannot send it anywhere. Keep this tab open until you finish.</p>
+<section id="s1"><h2>1. Make the key</h2><button id="make">Make my key</button><p id="m1" role="status"></p></section>
+<section id="s2" class="off" inert><h2>2. Save a backup</h2><p>Keep the file somewhere private that you will not lose, such as a password manager or your own Drive. Never share it.</p><button id="save">Save backup file</button><p id="m2" role="status"></p></section>
+<section id="s3" class="off" inert><h2>3. Give it to GitHub</h2>
+<ol><li>Copy the name, then open GitHub and paste it under <b>Name</b>.</li><li>Come back, copy the key, and paste it under <b>Secret</b>.</li><li>Tap <b>Add secret</b>.</li></ol>
+<button class="s" id="name">Copy name: SIGNING_KEY</button><a class="b" href="https://github.com/retailscientist88/omni-fluent/settings/secrets/actions/new" target="_blank" rel="noopener noreferrer">Open GitHub</a><button class="s" id="key">Copy key</button><p id="m3" role="status"></p></section>
+<p>When GitHub lists SIGNING_KEY, close this tab and tell Claude it is done. Do not paste the key into the chat.</p>
+</main><script>
+const $ = q => document.querySelector(q); let text = '', saved = false;
+// A self-signed certificate, written out by hand so that no outside code is needed
+const len = n => n < 128 ? [n] : n < 256 ? [129, n] : [130, n >> 8, n & 255];
+const der = (tag, ...parts) => { const b = parts.flatMap(p => [...p]); return [tag, ...len(b.length), ...b]; };
+const str = s => [...new TextEncoder().encode(s)];
+const SHA256RSA = der(0x30, [6, 9, 42, 134, 72, 134, 247, 13, 1, 1, 11], [5, 0]);
+const who = der(0x30, der(0x31, der(0x30, [6, 3, 85, 4, 3], der(12, str('GeoLingo')))));
+const pem = (name, bytes) => `-----BEGIN ${name}-----\n${btoa(Array.from(bytes, x => String.fromCharCode(x)).join('')).match(/.{1,64}/g).join('\n')}\n-----END ${name}-----\n`;
+async function make() {
+  const alg = {name: 'RSASSA-PKCS1-v1_5', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'};
+  const k = await crypto.subtle.generateKey(alg, true, ['sign', 'verify']);
+  const spki = new Uint8Array(await crypto.subtle.exportKey('spki', k.publicKey)), serial = crypto.getRandomValues(new Uint8Array(16)); serial[0] = serial[0] & 127 | 64;
+  const day = new Date(Date.now() - 864e5).toISOString().replace(/[-:T]/g, '').slice(2, 14) + 'Z';
+  const body = der(0x30, der(0xa0, [2, 1, 2]), der(2, serial), SHA256RSA, who, der(0x30, der(0x17, str(day)), der(0x18, str('20810101000000Z'))), who, spki);
+  const sig = new Uint8Array(await crypto.subtle.sign(alg.name, k.privateKey, new Uint8Array(body)));
+  const cert = new Uint8Array(der(0x30, body, SHA256RSA, der(3, [0], sig)));
+  const print = [...new Uint8Array(await crypto.subtle.digest('SHA-256', cert))].map(x => x.toString(16).padStart(2, '0')).join('');
+  text = pem('PRIVATE KEY', new Uint8Array(await crypto.subtle.exportKey('pkcs8', k.privateKey))) + pem('CERTIFICATE', cert);
+  return print;
+}
+const open = s => { $(s).classList.remove('off'); $(s).inert = false; };
+$('#make').onclick = async () => {
+  $('#make').disabled = true; $('#m1').textContent = 'Making it. This can take a few seconds…';
+  try { const p = await make(); $('#m1').innerHTML = '<span class="ok">Made.</span> Public fingerprint: '; const c = document.createElement('code'); c.textContent = p.slice(0, 16); c.id = 'print'; $('#m1').append(c); open('#s2'); }
+  catch { $('#make').disabled = false; $('#m1').textContent = 'This browser could not make it. Open the page in Chrome.'; }
+};
+$('#save').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'})); a.download = 'geolingo-signing-key.txt'; document.body.append(a); a.click(); a.remove();
+  saved = true; $('#m2').innerHTML = '<span class="ok">Check your Downloads</span> for geolingo-signing-key.txt before you go on.'; open('#s3');
+};
+const copy = async (t, done) => { try { await navigator.clipboard.writeText(t); $('#m3').textContent = done; } catch { $('#m3').textContent = 'Copying was blocked. Open the backup file and copy from there.'; } };
+$('#name').onclick = () => copy('SIGNING_KEY', 'Name copied.');
+$('#key').onclick = () => copy(text, 'Key copied. Paste it only on GitHub.');
+addEventListener('beforeunload', e => { if (text && !saved) e.preventDefault(); });
+</script></body></html>

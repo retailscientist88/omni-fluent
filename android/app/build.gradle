@@ -16,8 +16,7 @@ android {
         versionCode((System.getenv('BUILD_NUMBER') ?: '1') as int)
         versionName '1.' + (System.getenv('BUILD_NUMBER') ?: '0')
     }
-    signingConfigs { shared { storeFile file(System.getenv('KEYSTORE') ?: 'none.jks'); storePassword 'omnifluent'; keyAlias 'omni'; keyPassword 'omnifluent' } }
-    buildTypes { release { signingConfig signingConfigs.shared; minifyEnabled false } }
+    buildTypes { release { minifyEnabled false } } // signed afterwards, in .github/workflows/android.yml
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     sourceSets.main.assets.srcDir(web)
     lint { checkReleaseBuilds false }

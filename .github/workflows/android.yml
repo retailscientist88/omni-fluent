@@ -11,14 +11,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # Every version must be signed with the same key, or phones refuse the update.
-      # It is made once and kept in the build cache. That is not secret storage:
-      # before a public launch, move to a new key held as a repository secret.
+      # Until the SIGNING_KEY secret exists, versions are signed with the first key, kept in the build cache.
       - id: key
         uses: actions/cache@v4
         with: {path: ~/omni.jks, key: omni-signing-key-1}
-      - if: steps.key.outputs.cache-hit != 'true'
-        run: keytool -genkeypair -keystore ~/omni.jks -storepass omnifluent -alias omni -keypass omnifluent -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Omni Fluent"
       - if: github.event_name != 'schedule'
         uses: actions/checkout@v4
       - if: github.event_name != 'schedule'
@@ -28,11 +24,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
       - if: github.event_name != 'schedule'
-        run: KEYSTORE=$HOME/omni.jks BUILD_NUMBER=${{ github.run_number }} gradle -p android :app:assembleRelease --no-daemon --stacktrace
+        run: BUILD_NUMBER=${{ github.run_number }} gradle -p android :app:assembleRelease --no-daemon --stacktrace
+      # Every version must be signed with the same key, or phones refuse the update.
+      # Only this step can see the key. It is the private key and its certificate, as made by signing-key.html.
+      - if: github.event_name != 'schedule'
+        env: {SIGNING_KEY: '${{ secrets.SIGNING_KEY }}'}
+        run: |
+          set -euo pipefail; umask 077
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9]* | sort -V | tail -1)
+          "$tools/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          if [ -n "$SIGNING_KEY" ]; then
+            d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+            printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$d/key.pem"
+            openssl pkey -in "$d/key.pem" -outform DER -out "$d/key.pk8" 2>/dev/null || { echo '::error::SIGNING_KEY is not complete. Copy it again from the backup file.'; exit 1; }
+            openssl x509 -in "$d/key.pem" -out "$d/cert.pem" 2>/dev/null || { echo '::error::SIGNING_KEY has no certificate. Copy the whole backup file.'; exit 1; }
+            "$tools/apksigner" sign --key "$d/key.pk8" --cert "$d/cert.pem" --out geolingo.apk aligned.apk
+          else
+            test -f ~/omni.jks || { echo '::error::No signing key. Add the SIGNING_KEY secret.'; exit 1; }
+            "$tools/apksigner" sign --ks ~/omni.jks --ks-pass pass:omnifluent --out geolingo.apk aligned.apk
+          fi
+          "$tools/apksigner" verify --print-certs geolingo.apk
       - if: github.event_name != 'schedule'
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          mv android/app/build/outputs/apk/release/app-release.apk geolingo.apk
           cp geolingo.apk voya.apk; cp geolingo.apk omni-fluent.apk # earlier links still work
           for try in 1 2 3 4; do # GitHub sometimes answers with a server error
             gh release create "v1.${{ github.run_number }}" geolingo.apk voya.apk omni-fluent.apk --latest --title "GeoLingo 1.${{ github.run_number }}" --notes "Android app. Open geolingo.apk on the phone to install it." && exit 0

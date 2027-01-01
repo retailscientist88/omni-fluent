@@ -1,3 +1,8 @@
 android/.gradle
 android/**/build
 *.jks
+*.jks
+*.p12
+*.pk8
+*.pem
+geolingo-signing-key*
