@@ -355,8 +355,13 @@ let why = '';
 async function appSpeak(text, code, g, s) {
   const l = base(code), id = speakId;
   why = '';
-  if (smart() && Date.now() > webRest) try { return await webSpeak(text, g); }
-  catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return; why = e.message; webRest = Date.now() + 60000; } // rest a minute, then try again
+  const local = S.how === 'local';
+  const natural = async () => { // Google's voice; true when it has spoken, or the turn is over
+    if (!smart() || Date.now() <= webRest) return false;
+    try { await webSpeak(text, g); return true; }
+    catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return true; why = e.message; webRest = Date.now() + 60000; return false; } // rest a minute, then try again
+  };
+  if (!local && await natural()) return;
   if (voices && speaks(code) && !S.fullBad) try {
     S.fullTry = true; save(); // if the phone runs out of memory and reloads, this is still set, and the large voices are skipped
     await play('full', text, code, g, () => {});
@@ -364,6 +369,10 @@ async function appSpeak(text, code, g, s) {
     return;
   } catch (e) { S.fullTry = false; save(); if (e.message === 'tap') throw e; why = e.message; stopEngine('full', why); if (id !== speakId) return; }
   if (NATIVE) try { return await phoneSpeak(text, code, g); } catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return; why = e.message; }
+  if (local && !(LITE.has(l) && l !== 'en' && lite.has(l))) { // nothing of the app's own on this phone: the browser's voice, then online
+    if (!NATIVE && synth?.getVoices().some(v => v.localService && base(v.lang.replace('_', '-')) === l)) throw Error('');
+    if (await natural()) return;
+  }
   if (LITE.has(l) && (l !== 'en')) {
     const first = !lite.has(l);
     if (first && s) note(s, `Getting the ${byCode(code).name} voice, once only…`);
@@ -507,7 +516,7 @@ async function showPack() { // the bar under the title: what the chosen language
   const google = await gpair();
   if (me !== strip || getting) return;
   $('#later').hidden = true; todo = 'packs';
-  if (online() && !aiKey && !S.laterAI) {
+  if (online() && !aiKey && !S.laterAI && S.how !== 'local') {
     bar.hidden = false; $('#bar').hidden = true; todo = 'ai';
     $('#get').hidden = $('#later').hidden = false; $('#get').textContent = 'Set up'; $('#later').textContent = 'Not now';
     $('#need').textContent = 'Get better, faster translation and natural voices with a free Google key.';
@@ -630,6 +639,7 @@ let aiKey = ''; try { aiKey = localStorage.getItem(KEYNAME) || ''; } catch {}
 let thinking = 'minimal', plainNext = false; // plainNext: after a failure, the next tap uses the phone's own listening
 const online = () => S.how !== 'offline' && navigator.onLine;
 let aiRest = 0; // after Google refuses, leave it alone for five minutes
+const localFirst = (f, t) => S.how === 'local' && (gready(f, t) || !!(f.pack && t.pack && ready(f) && ready(t))); // the phone can do this pair by itself
 const smart = () => online() && !!aiKey && Date.now() > aiRest;
 async function gemini(parts, signal) { // if the better model is slow, the faster one starts too, and the first answer wins
   const ctl = new AbortController(), off = () => ctl.abort(); signal.addEventListener('abort', off);
@@ -798,17 +808,17 @@ async function translatePart(q, from, to, signal) {
   const mt = d.responseData.match < 1 && d.matches?.find?.(m => /^MT/.test(m['created-by'] || ''))?.translation;
   return new DOMParser().parseFromString(mt || t, 'text/html').body.textContent.trim();
 }
+async function onPhone(text, f, t) {
+  if (gready(f, t)) try { const out = await (await gmake(f, t)).translate(text); if (out?.trim()) return out.trim(); } catch { gmade.delete(gkey(f, t)); }
+  if (!ready(f) || !ready(t)) throw Error('missing');
+  return ask('translate', {text, pairs: route(f, t)});
+}
 async function fetchTranslation(text, from, to, signal) {
   const f = byCode(from), t = byCode(to);
   text = tidy(text, f);
   way = 'online';
   if (online()) try { return await throughWeb(text, from, to, signal); } catch (e) { if (signal.aborted || !(f.pack && t.pack)) throw e; }
-  if (f.pack && t.pack) { // no internet, or the online service failed: on the phone
-    way = 'offline';
-    if (gready(f, t)) try { const out = await (await gmake(f, t)).translate(text); if (out?.trim()) return out.trim(); } catch { gmade.delete(gkey(f, t)); }
-    if (!ready(f) || !ready(t)) throw Error('missing');
-    return ask('translate', {text, pairs: route(f, t)});
-  }
+  if (f.pack && t.pack) { way = 'offline'; return onPhone(text, f, t); } // no internet, or the online service failed
   return throughWeb(text, from, to, signal);
 }
 let way = ''; // how the last translation was made
@@ -828,8 +838,10 @@ async function translate(s, wav, ahead) {
   s.go.hidden = s.play.hidden = s.ask.hidden = true; o.go.hidden = o.play.hidden = o.ask.hidden = true;
   note(s, remote ? 'Translating…' : ''); note(o, 'Translating…'); o.text.value = '';
   try {
-    let out = '';
-    if (wav || smart()) try {
+    let out = '', mine = false;
+    if (!wav && from.code !== to.code && localFirst(from, to)) try { out = (await onPhone(tidy(text, from), from, to) || '').trim(); mine = !!out; } catch {} // online is the backup
+    if (job !== me) return;
+    if (!out && (wav || smart())) try {
       me.signal.addEventListener('abort', () => { ahead?.ctl.abort(); ahead?.voice?.stop(); });
       const a = await (ahead ? ahead.turn.catch(e => { if (me.signal.aborted || /^(key|limit)$/.test(e.message)) throw e; return aiTurn(from, to, voiceOf(s), {text, wav}, me.signal); }) : aiTurn(from, to, voiceOf(s), {text, wav}, me.signal));
       if (job !== me) return;
@@ -843,9 +855,9 @@ async function translate(s, wav, ahead) {
       out = ''; // typed or written words can still go through the other translators
     }
     if (!out && from.code === to.code) out = text;
-    if (!out) out = await fetchTranslation(text, from.code, to.code, me.signal); else way = 'smart';
+    if (!out) out = await fetchTranslation(text, from.code, to.code, me.signal); else way = mine ? 'offline' : 'smart';
     if (job !== me) return;
-    if (way === 'offline' && S.how !== 'offline') note(s, 'Translated offline.');
+    if (way === 'offline' && S.how === 'auto') note(s, 'Translated offline.');
     s.ask.hidden = /[?？؟]\s*$/.test(s.text.value);
     o.text.value = out;
     o.play.hidden = false;
@@ -935,7 +947,9 @@ async function listen(s) {
   hush(); unlock();
   note(other(s));
   const plain = plainNext; plainNext = false;
-  if (smart() && !plain && !recorderBad && navigator.mediaDevices && window.AudioWorkletNode) return record(s);
+  const own = !srBlocked && localFirst(lang(s), lang(other(s))); let strict = own;
+  NATIVE?.preferOffline?.(own);
+  if (smart() && !own && !plain && !recorderBad && navigator.mediaDevices && window.AudioWorkletNode) return record(s);
   if (!srBlocked && PHONE && choice(s) === 'auto' && !s.checked && navigator.mediaDevices && !(await checkVoice(s))) return;
   if (!srBlocked) {
     const r = new SR();
@@ -964,6 +978,11 @@ async function listen(s) {
         finish('');
         return keyboard(s);
       }
+      if (strict && NATIVE?.preferOffline && /language-not-supported|code/.test(err)) { // no offline listening for this language on the phone
+        strict = false; NATIVE.preferOffline(false); err = ''; l.heard = Date.now();
+        try { r.start(); return; } catch {}
+      }
+      if (own && smart() && !ending && /network|language-not-supported|code/.test(err)) { finish(''); return record(s); }
       if (err === 'language-not-supported' && forms.length) {
         r.lang = forms.shift(); err = ''; l.heard = Date.now();
         try { r.start(); return; } catch {}
@@ -1060,7 +1079,7 @@ async function useKey(raw) {
     if (!res.ok) return keyState(res.status === 429 ? 'Google is busy. Try again in a minute.' : 'Google did not accept this key. Copy the whole key and try again.');
   } catch { return keyState('Could not reach Google. Check your internet.'); }
   aiKey = k; aiRest = 0; try { localStorage.setItem(KEYNAME, k); } catch {}
-  $('#key').value = ''; S.how = 'auto'; save(); paint(); showPack(); keyState();
+  $('#key').value = ''; if (S.how === 'offline') S.how = 'auto'; save(); paint(); showPack(); keyState();
 }
 $('#keyPaste').onclick = async () => {
   let t = '';

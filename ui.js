@@ -127,7 +127,7 @@ const pretty = c => c ? c.slice(0, 4) + '-' + c.slice(4) : '';
 const initial = n => [...(n || '?').trim()][0]?.toUpperCase() || '?';
 function paintHome() {
   $('#meFace').textContent = initial(profile.name); $('#meName').textContent = 'Hi ' + profile.name;
-  $('#meInfo').textContent = `${byCode(profile.lang).name}${profile.sex ? (profile.sex === 'm' ? ', man\'s voice' : ', woman\'s voice') : ''}. Tap to change.`;
+  $('#openYou').setAttribute('aria-label', `Your profile: ${profile.name}, ${byCode(profile.lang).name}`);
   $('#meCode').textContent = pretty(profile.code) || 'Ready when online';
   $('#aName').textContent = profile.name; $('#aLang').textContent = byCode(profile.lang).own;
   paintPeople();
@@ -171,11 +171,17 @@ let you = {}, reading = null;
 $('#youLang').innerHTML = LANGS.map(l => `<option value="${l.code}">${l.own === l.name ? l.name : l.own + ' – ' + l.name}</option>`).join('');
 function openYou(first) {
   you = profile ? {...profile} : {name: '', lang: LANGS.find(l => l.code === navigator.language)?.code || LANGS.find(l => base(l.code) === base(navigator.language || 'en'))?.code || 'en-US', sex: '', pitch: null, voice: ''};
-  $('#youTitle').textContent = first ? 'About you' : 'Your profile'; $('#youBack').hidden = !!first; $('#youMore').hidden = false; $('#deleteMe').hidden = !!first;
+  $('#youTitle').textContent = first ? 'About you' : 'Your profile'; $('#youBack').hidden = !!first; $('#deleteMe').hidden = !!first; $('#youMore').hidden = false; $('#voiceEdit').hidden = !!first; openVoice(!!first); $('#readNote').textContent = '';
   $('#youSave').textContent = first ? 'Save and continue' : 'Save'; $('#youNote').textContent = '';
   $('#youName').value = you.name; $('#youLang').value = you.lang; $('#readMic').innerHTML = MIC; paintYou(); show('you');
 }
+const openVoice = on => { $('#voiceBox').hidden = !on; $('#voiceEdit').setAttribute('aria-expanded', on); };
+$('#voiceEdit').onclick = () => openVoice($('#voiceBox').hidden);
+const unsaved = () => !profile || ['lang', 'sex', 'pitch', 'voice'].some(k => (you[k] || '') !== (profile[k] || '')) || $('#youName').value.trim() !== profile.name;
+$('#youName').oninput = () => { $('#youSave').hidden = !unsaved(); };
 function paintYou() {
+  $('#youSave').hidden = !unsaved();
+  $('#voiceNow').textContent = you.sex ? `${you.sex === 'm' ? 'Man' : 'Woman'}${(l => l ? ', ' + l[1].toLowerCase() : '')(CAST[you.sex].find(c => c[0] === you.voice))}` : 'Not set';
   $('#readMe').textContent = READ[base(you.lang)] || NUMBERS; $('#readMe').lang = you.lang;
   $('#voicePick').hidden = !you.sex;
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.sex === you.sex));
@@ -212,7 +218,7 @@ $('#youSave').onclick = async () => {
   try {
     const p = profile ? await db('profiles?select=code,name,lang,sex,pitch,voice&id=eq.' + session.id, {method: 'PATCH', body: row, headers: {Prefer: 'return=representation'}})
       : await db('profiles?select=code,name,lang,sex,pitch,voice', {method: 'POST', body: {id: session.id, ...row}, headers: {Prefer: 'return=representation'}});
-    profile = p[0]; keep('omni-profile', profile); say(''); useProfile(); paintHome(); show('home'); startLive();
+    const isNew = !profile; profile = p[0]; keep('omni-profile', profile); say(''); if (!isNew) toast('Saved.'); useProfile(); paintHome(); show('home'); startLive();
   } catch { say('Could not save. Check your internet and try again.'); }
   finally { $('#youSave').disabled = false; }
 };

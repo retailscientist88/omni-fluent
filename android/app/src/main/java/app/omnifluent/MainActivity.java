@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
 
   // ---- Listening ----
   private SpeechRecognizer ear;
-  private boolean hearing;
+  private boolean hearing, preferOffline;
   private void sr(String e, Object... more) { Object[] a = new Object[4 + more.length]; a[0] = "t"; a[1] = "sr"; a[2] = "e"; a[3] = e; System.arraycopy(more, 0, a, 4, more.length); tell(a); }
   private void listen(String lang) {
     withMic(ok -> {
@@ -204,7 +204,7 @@ public class MainActivity extends Activity {
       i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
       i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
       ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-      if (cm != null && cm.getActiveNetwork() == null) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+      if (preferOffline || (cm != null && cm.getActiveNetwork() == null)) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
       ear.startListening(i);
     });
   }
@@ -326,6 +326,7 @@ public class MainActivity extends Activity {
       });
     }
     @JavascriptInterface public boolean night() { return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES; }
+    @JavascriptInterface public void preferOffline(boolean on) { main.post(() -> preferOffline = on); }
     @JavascriptInterface public void leave() { main.post(() -> moveTaskToBack(true)); }
     @JavascriptInterface public void nearStart(String name) { main.post(() -> MainActivity.this.nearStart(name)); }
     @JavascriptInterface public void nearStop() { main.post(MainActivity.this::nearStop); }

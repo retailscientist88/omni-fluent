@@ -198,3 +198,19 @@ button:focus-visible:not(:active){outline-offset:2px}dialog button:focus:not(:fo
 .mode b{font-size:15px;line-height:1.3}.one b{font-size:18px}.mode small,.one small,.net small,.near small{font-size:12px!important;line-height:1.4;margin:0;letter-spacing:0;white-space:nowrap}.one small{font-size:13px!important}.mode small::before{display:none}.mode .tx{gap:2px}
 .mode,.mode.one{padding:16px;gap:16px}.mode.one{padding:20px;gap:20px}.mode .ic{width:38px;height:38px;border-radius:12px}.mode .ic svg{width:19px;height:19px}
 button,.row button,#pack button,.people button,.idcard button,.chips button,.try button,.play,.ask,.go,.pill,.link,.themes button{font-size:13px}.main,.wide,.foot .main{font-size:15px}.main{min-height:48px}.text{font-size:14px}.how{font-size:15px}.icon.q{font-size:14px}
+
+/* ---- Profile: small in the header, a plain list on its page ---- */
+.face0{padding:0}.face0 .ava{width:30px;height:30px;font-size:12.5px;font-weight:600;background:var(--lift);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.how span small{font-family:Inter,Roboto,sans-serif;font-weight:400;font-size:13px;letter-spacing:0;margin-bottom:1px}
+.people .ava{background:var(--card);color:var(--ink);font-size:14px;width:38px;height:38px}:root[data-theme=dark] .people .ava{background:#ffffff14}
+.group{background:var(--card);border-radius:18px;box-shadow:var(--hair);overflow:hidden}
+.group>*{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:0 16px;width:100%;background:none;border-radius:0;font-size:14px;font-weight:400;color:var(--mute);text-align:left}.group>*+*{border-top:1px solid var(--line)}
+.group input,.group select{all:unset;box-sizing:border-box;flex:1;min-width:0;min-height:50px;text-align:right;font-size:14px;color:var(--ink);font-weight:500;text-overflow:ellipsis}.group input::placeholder{color:var(--mute);opacity:.7}.group select{text-align-last:right;cursor:pointer}.group label:focus-within{box-shadow:inset 0 0 0 1.5px var(--ink);border-radius:18px}
+.val{color:var(--ink);font-weight:500}.val::after{content:"";display:inline-block;width:6px;height:6px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:10px;transition:transform .2s}[aria-expanded=true] .val::after{transform:translateY(1px) rotate(225deg)}
+#s-you .hint{font-size:12.5px;margin-top:-12px;padding-left:4px}
+.voicebox{background:var(--card);box-shadow:var(--hair);padding:20px 16px;gap:14px}.voicebox h3{font-size:15px}.voicebox>p:first-of-type{font-size:13px;color:var(--mute);max-width:30ch}#readMe{font-size:17px}.voicebox .mic{width:54px;height:54px;box-shadow:none}.voicebox .mic svg{width:22px;height:22px}.voicebox .msg{font-size:13px}
+.seg,.voicebox .chips button{background:var(--lift)}.seg button{min-height:38px}.chips button{min-height:34px}.voicebox .chips .on{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--amber)}
+#youMore{display:flex;justify-content:center;gap:8px;margin-top:4px}#youMore button{background:none;color:var(--mute);font-weight:400}#youMore .danger{color:var(--bad)}
+.row.stack{flex-wrap:wrap;padding:14px 22px;gap:8px}.row.stack span{flex:1 1 100%}.row.stack select{flex:1;max-width:none;width:100%}
+.body>*{flex-shrink:0}.group input,.group select{height:50px;line-height:50px}
+.row{font-size:14.5px}.row small{font-size:12.5px;line-height:1.4}.row select{font-size:13.5px;min-height:40px}.lh{font-size:16px}#packs span{font-size:14.5px}#packs h3{font-size:14px}

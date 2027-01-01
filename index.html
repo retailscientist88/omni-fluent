@@ -32,12 +32,15 @@
 <section class="screen" id="s-you" hidden>
   <header class="bar1"><button class="icon back" id="youBack" aria-label="Back" hidden></button><h2 id="youTitle">About you</h2></header>
   <div class="body">
-    <label>Your name<input id="youName" maxlength="40" autocomplete="name"></label>
-    <label>Your mother tongue<select id="youLang"></select></label>
-    <p class="hint">You will always speak and hear this language.</p>
-    <div class="card voicebox">
+    <div class="group">
+      <label><span>Name</span><input id="youName" maxlength="40" autocomplete="name" placeholder="Your name"></label>
+      <label><span>Mother tongue</span><select id="youLang"></select></label>
+      <button type="button" id="voiceEdit" aria-expanded="false"><span>Voice</span><span class="val" id="voiceNow"></span></button>
+    </div>
+    <p class="hint" id="youHint">You always speak and hear your mother tongue.</p>
+    <div class="card voicebox" id="voiceBox">
       <h3>Your voice</h3>
-      <p>Tap the mic and read this aloud in your normal voice. Only the pitch is measured. The recording is not kept.</p>
+      <p>Tap the mic and read this aloud. Only your pitch is saved, never the recording.</p>
       <p id="readMe" dir="auto"></p>
       <button class="mic" id="readMic" aria-label="Measure my voice"></button>
       <p id="readNote" class="msg" role="status"></p>
@@ -48,16 +51,15 @@
     </div>
     <p id="youNote" class="msg" role="status"></p>
     <button class="main" id="youSave">Save and continue</button>
-    <div id="youMore" hidden><button class="wide" id="signOut">Sign out</button><button class="text danger" id="deleteMe">Delete my account</button></div>
+    <div id="youMore" hidden><button id="signOut">Sign out</button><button class="danger" id="deleteMe">Delete account</button></div>
   </div>
 </section>
 
 <!-- Home -->
 <section class="screen" id="s-home" hidden>
-  <header class="bar1"><h1 class="word"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg>geolingo</h1><button class="icon" id="set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></header>
+  <header class="bar1"><h1 class="word"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg>geolingo</h1><button class="icon face0" id="openYou"><span class="ava" id="meFace"></span></button><button class="icon" id="set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></header>
   <div class="body">
-    <button class="me" id="openYou"><span class="ava" id="meFace"></span><span><b id="meName"></b><small id="meInfo"></small></span></button>
-    <h3 class="how"><span>How do you want to talk?</span><button class="link" id="help">Compare</button></h3>
+    <h3 class="how"><span><small id="meName"></small>How do you want to talk?</span><button class="link" id="help">Compare</button></h3>
     <div class="modes">
       <button class="mode one" id="goOne"><span class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M7 12h10"/></svg></span><span class="tx"><b>Share this phone</b><small>Face to face, taking turns on one phone</small></span></button>
       <button class="mode net" id="goNet"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span class="tx"><b>Talk online</b><small>When you are apart</small></span><em id="netDot" hidden></em></button>
@@ -139,7 +141,7 @@
   </div>
   <label class="row"><span>Take turns automatically<small>On one phone, the other person's mic opens after each translation</small></span><input type="checkbox" id="free"></label>
   <label class="row"><span>Translate after a silence of</span><select id="wait"><option value="1">1 second</option><option value="1.5">1.5 seconds (recommended)</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
-  <label class="row"><span>Translate</span><select id="how"><option value="auto">Online first, offline backup</option><option value="offline">Offline only</option></select></label>
+  <label class="row stack"><span>Translate<small>Offline needs both languages downloaded. Online is usually more accurate.</small></span><select id="how"><option value="auto">Online first, offline backup</option><option value="local">Offline first, online backup</option><option value="offline">Offline only</option></select></label>
   <p class="row"><span>Large offline voices<small>A man and a woman in 31 languages. Needs a newer phone. All voices are computer-generated.</small></span><button id="voicesBtn">Download</button></p>
   <label class="row"><span>This device's own voice sounds like<small>Used only when no better voice is available</small></span><select id="own"><option value="f">A woman</option><option value="m">A man</option></select></label>
   <p class="try"><button id="tryO">Device</button><button id="tryM">Man</button><button id="tryF">Woman</button></p>
