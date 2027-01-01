@@ -128,9 +128,10 @@ let line = Promise.resolve(), last = 0;
 const whole = a => new ort.Tensor('int64', BigInt64Array.from(a, BigInt), [1, a.length]), one = n => new ort.Tensor('int64', BigInt64Array.of(BigInt(n)), [1]), few = (...a) => new ort.Tensor('float32', Float32Array.from(a), [a.length]);
 async function say(v, p, l) {
   const a = v.kind === 'zh' ? chinese(p, v) : ids(p, l, v); if (a.length < 3) return null;
-  const r = await v.session.run(v.kind === 'zh' ? {input: whole(a), input_lengths: one(a.length), scales: few(.5, 1, .6)}
+  const feed = v.kind === 'zh' ? {input: whole(a), input_lengths: one(a.length), scales: few(.5, 1, .6)}
     : v.kind === 'sherpa' ? {x: whole(a), x_length: one(a.length), noise_scale: few(.667), length_scale: few(1), noise_scale_w: few(.8)}
-    : {input_ids: whole(a), attention_mask: whole(a.map(() => 1))});
+    : {input_ids: whole(a), attention_mask: whole(a.map(() => 1))};
+  const r = await v.session.run(Object.fromEntries(Object.entries(feed).filter(([k]) => v.session.inputNames.includes(k))));
   return Float32Array.from((r.waveform || r.output || r.y || Object.values(r)[0]).data);
 }
 onmessage = ({data: {id, type, text, lang, g}}) => {
