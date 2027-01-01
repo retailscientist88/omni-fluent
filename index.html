@@ -273,7 +273,7 @@ function voiceMeter() { // listens to pitch only; nothing is recorded or sent
     stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {});
     if (found.length < 6) return '';
     const mid = found.sort((a, b) => a - b)[found.length >> 1];
-    heardHz = Math.round(mid);
+    heardHz = Math.round(mid); hzOf[mid < SPLIT ? 'm' : 'f'] = mid;
     return mid < SPLIT ? 'm' : 'f';
   }};
 }
@@ -336,6 +336,7 @@ function stopEngine(which, why) {
   e.calls.clear(); e.w?.terminate(); e.w = null; all.forEach(c => c.no(Error(why)));
 }
 function quiet() {
+  webCut?.();
   for (const n of playing) { n.onended = null; try { n.stop(); } catch {} }
   playing = [];
   for (const e of Object.values(engines)) if (e.w) { e.w.postMessage({id: ++vnext, type: 'stop'}); for (const c of e.calls.values()) c.cut?.(); }
@@ -363,7 +364,7 @@ async function play(which, text, code, g, onProgress) {
       heard = true;
       if (which === 'lite' && !shift) { // one voice per language: move it towards a man's or a woman's pitch
         const own = g && voicePitch(data, rate), fits = own && (own < SPLIT) === (g === 'm');
-        shift = !own || fits ? 1 : Math.min(1.28, Math.max(.78, (g === 'm' ? 118 : 205) / own));
+        shift = !own || fits ? 1 : Math.min(1.1, Math.max(.86, (g === 'm' ? 118 : 205) / own));
       }
       const b = actx.createBuffer(1, data.length, rate); b.copyToChannel(data, 0);
       const n = actx.createBufferSource(); n.buffer = b; n.playbackRate.value = shift || 1; n.connect(actx.destination);
@@ -375,10 +376,43 @@ async function play(which, text, code, g, onProgress) {
   try { await Promise.race([job.then(() => { if (!heard) throw Error('the voice made no sound'); return tail; }), stopped, tooLate]); } finally { clearTimeout(late.t); }
   return true;
 }
+// Natural voices from Google, with the same key as Smart mode. The speaker's own pitch picks the closest one.
+const hzOf = {m: 0, f: 0};
+function nearVoice(g) {
+  const hz = hzOf[g] || 0;
+  return g === 'm' ? (!hz ? 'Charon' : hz < 105 ? 'Algieba' : hz < 125 ? 'Charon' : hz < 145 ? 'Iapetus' : 'Puck')
+    : (!hz ? 'Sulafat' : hz < 185 ? 'Gacrux' : hz < 205 ? 'Sulafat' : hz < 230 ? 'Aoede' : 'Leda');
+}
+let webCut = null, webRest = 0;
+async function webSpeak(text, g) {
+  actx ||= new AudioContext();
+  if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(ok => setTimeout(ok, 800))]);
+  if (actx.state !== 'running') throw Error('tap');
+  const ctl = new AbortController(); let cut; const stopped = new Promise(ok => { cut = ok; });
+  webCut = () => { ctl.abort(); cut('cut'); };
+  const late = setTimeout(() => ctl.abort(), 12000);
+  const job = (async () => {
+    const res = await fetch(GEMINI + 'gemini-3.8-flash-lite-tts:generateContent', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': aiKey},
+      body: JSON.stringify({contents: [{role: 'user', parts: [{text, speech_metadata: {style: 'natural, relaxed, everyday conversation'}}]}], generationConfig: {responseModalities: ['AUDIO'], speechConfig: {voiceConfig: {voice: nearVoice(g)}}}})});
+    if (!res.ok) throw Error('online voice ' + res.status);
+    const part = ((await res.json()).candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
+    if (!part) throw Error('online voice was empty');
+    const buf = await actx.decodeAudioData(Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0)).buffer);
+    clearTimeout(late);
+    if (ctl.signal.aborted) return;
+    const n = actx.createBufferSource(); n.buffer = buf; n.connect(actx.destination); n.start(); playing.push(n);
+    await new Promise(ok => { n.onended = ok; });
+  })();
+  job.catch(() => {});
+  try { await Promise.race([job, stopped]); } finally { clearTimeout(late); webCut = null; }
+}
+
 let why = '';
 async function appSpeak(text, code, g, s) {
   const l = base(code), id = speakId;
   why = '';
+  if (smart() && Date.now() > webRest) try { return await webSpeak(text, g); }
+  catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return; why = e.message; webRest = Date.now() + 60000; } // rest a minute, then try again
   if (voices && speaks(code) && !S.fullBad) try {
     S.fullTry = true; save(); // if the phone runs out of memory and reloads, this is still set, and the large voices are skipped
     await play('full', text, code, g, () => {});
@@ -420,7 +454,7 @@ function deviceSpeak(text, code, g) {
     const u = new SpeechSynthesisUtterance(text);
     if (v) u.voice = v; u.lang = v ? v.lang : code;
     const own = (v && kind(v)) || S.own; // what the chosen voice sounds like before any change
-    if (g && own !== g) u.pitch = g === 'm' ? .55 : 1.5;
+    if (g && own !== g) u.pitch = g === 'm' ? .8 : 1.15;
     const t = setTimeout(() => { u.onend = u.onerror = null; synth.cancel(); no('silent'); }, 3000);
     u.onstart = () => clearTimeout(t);
     u.onend = () => { clearTimeout(t); ok(); };
@@ -708,7 +742,7 @@ async function record(s) {
     const keep = chunks.slice(0, lastVoice + 6); // drop the silence at the end
     if (choice(s) === 'auto') { // the same recording tells a man's voice from a woman's
       const all = new Float32Array(keep.length * 2048); keep.forEach((c, i) => all.set(c, i * 2048));
-      const p = voicePitch(all, ctx.sampleRate); if (p) { s.heardAs = p < SPLIT ? 'm' : 'f'; paint(); }
+      const p = voicePitch(all, ctx.sampleRate); if (p) { s.heardAs = p < SPLIT ? 'm' : 'f'; hzOf[s.heardAs] = p; paint(); }
     }
     return toWav(keep, ctx.sampleRate);
   };
