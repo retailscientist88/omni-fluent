@@ -1,7 +1,7 @@
 @font-face{font-family:Manrope;src:url(manrope.woff) format("woff");font-weight:600 700;font-display:swap}
 @font-face{font-family:Inter;src:url(inter.woff) format("woff");font-weight:400 600;font-display:swap}
 /* GeoLingo brand. Forest: main actions and text. Ivory: ground. Sage: quiet surfaces. Champagne: small accents only. */
-:root{--bg:#f8f7f2;--card:#fff;--lift:#e6eae2;--ink:#142d2a;--mute:#65776e;--mute2:#54665d;--line:#d9ddd5;--sun:#142d2a;--dark:#fff;--hot:#b5473c;--hotink:#fff;--amber:#d4b483;--good:#347c69;--bad:#b5473c;--soft:#d5dfd6;--mark:.24;--shade:0 0 0 1px var(--line);--hair:0 0 0 1px var(--line);--r:20px;color-scheme:light}
+:root{--bg:#f8f7f2;--card:#fff;--lift:#e6eae2;--ink:#142d2a;--mute:#61736a;--mute2:#54665d;--line:#d9ddd5;--sun:#142d2a;--dark:#fff;--hot:#b5473c;--hotink:#fff;--amber:#d4b483;--good:#347c69;--bad:#b5473c;--soft:#d5dfd6;--mark:.24;--shade:0 0 0 1px var(--line);--hair:0 0 0 1px var(--line);--r:20px;color-scheme:light}
 :root[data-theme=dark]{--bg:#0d1f1d;--card:#203b36;--lift:#2b4a44;--ink:#f8f7f2;--mute:#a9b9b0;--mute2:#b9c7bf;--line:#33524b;--sun:#e6eae2;--dark:#142d2a;--hot:#c9574b;--good:#7cc3ae;--bad:#f0998f;--soft:#40574f;--mark:.2;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
