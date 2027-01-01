@@ -34,4 +34,8 @@ jobs:
         run: |
           mv android/app/build/outputs/apk/release/app-release.apk geolingo.apk
           cp geolingo.apk voya.apk; cp geolingo.apk omni-fluent.apk # earlier links still work
-          gh release create "v1.${{ github.run_number }}" geolingo.apk voya.apk omni-fluent.apk --latest --title "GeoLingo 1.${{ github.run_number }}" --notes "Android app. Open geolingo.apk on the phone to install it."
+          for try in 1 2 3 4; do # GitHub sometimes answers with a server error
+            gh release create "v1.${{ github.run_number }}" geolingo.apk voya.apk omni-fluent.apk --latest --title "GeoLingo 1.${{ github.run_number }}" --notes "Android app. Open geolingo.apk on the phone to install it." && exit 0
+            sleep $((try * 15)); gh release delete "v1.${{ github.run_number }}" --yes --cleanup-tag || true
+          done
+          exit 1
