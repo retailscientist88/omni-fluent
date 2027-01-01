@@ -3,7 +3,7 @@ plugins { id 'com.android.application' }
 // The app shows the same pages as the web app, copied in at build time
 def web = layout.buildDirectory.dir('web')
 def copyWeb = tasks.register('copyWeb', Sync) {
-    from(rootDir.parentFile) { include 'index.html', 'style.css', 'hello.svg', 'manrope.woff', 'inter.woff', 'app.js', 'ui.js', 'icon-192.png', 'engine/**' }
+    from(rootDir.parentFile) { include 'index.html', 'style.css', 'hello.svg', 'icon.svg', 'manrope.woff', 'inter.woff', 'app.js', 'ui.js', 'icon-192.png', 'engine/**' }
     into web.map { it.dir('www') }
 }
 android {

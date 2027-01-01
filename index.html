@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>GeoLingo</title>
-<meta name="description" content="Speak your language and be heard in another: on one phone, online, or with a phone nearby.">
+<meta name="description" content="Go anywhere. Speak to anyone: on one phone, online, or with a phone nearby.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#f8f7f2">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>try { const t = localStorage.getItem('geolingo-look') || 'light'; document.documentElement.dataset.theme = t === 'auto' ? ((window.Native && Native.night ? Native.night() : matchMedia('(prefers-color-scheme:dark)').matches) ? 'dark' : 'light') : t; } catch {}</script>
@@ -16,9 +16,7 @@
 
 <!-- Sign in and sign up -->
 <section class="screen" id="s-auth" hidden>
-  <div class="hero" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <h1 class="brand"></h1>
-  <p class="lead">Speak your language.<br>Be heard in theirs.</p>
+  <div class="cover"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg><h1>geolingo</h1><p>Go anywhere. Speak to anyone.</p></div>
   <form id="authForm">
     <label>Email<input id="email" type="email" autocomplete="email" required></label>
     <label>Password<input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
@@ -56,16 +54,16 @@
 
 <!-- Home -->
 <section class="screen" id="s-home" hidden>
-  <header class="bar1"><h1 class="brand"></h1><button class="icon" id="set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></header>
+  <header class="bar1"><h1 class="word"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg>geolingo</h1><button class="icon" id="set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></header>
   <div class="body">
     <button class="me" id="openYou"><span class="ava" id="meFace"></span><span><b id="meName"></b><small id="meInfo"></small></span></button>
     <h3 class="how"><span>How do you want to talk?</span><button class="link" id="help">Compare</button></h3>
     <div class="modes">
-      <button class="mode one" id="goOne"><span class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M7 12h10"/></svg></span><span class="tx"><b>Share this phone</b><span class="ds">You are together. Take turns speaking into this phone, and it says each turn in the other language.</span><small>Needs: just this phone</small></span></button>
-      <button class="mode net" id="goNet"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span class="tx"><b>Talk online</b><span class="ds">They are somewhere else. Each of you uses your own phone and hears your own language.</span><small>Needs: internet, and an account each</small></span><em id="netDot" hidden></em></button>
-      <button class="mode near" id="goNear"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></span><span class="tx"><b>Talk nearby</b><span class="ds">You are close by, without internet. Your two phones connect over Bluetooth.</span><small>Needs: the Android app on both phones</small></span></button>
+      <button class="mode one" id="goOne"><span class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M7 12h10"/></svg></span><span class="tx"><b>Share this phone</b><span class="ds">You are together. Take turns speaking, and this phone says each turn in the other language.</span><small>Needs just this phone</small></span></button>
+      <button class="mode net" id="goNet"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span class="tx"><b>Talk online</b><span class="ds">They are somewhere else. You each hear your own language.</span><small>Needs internet and two accounts</small></span><em id="netDot" hidden></em></button>
+      <button class="mode near" id="goNear"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></span><span class="tx"><b>Talk nearby</b><span class="ds">You are close by, without internet. Bluetooth joins your phones.</span><small>Needs the Android app on both</small></span></button>
     </div>
-    <div class="card idcard"><span><small>Your account ID</small><b id="meCode"></b></span><button id="copyId">Copy</button><button id="shareId">Share</button></div>
+    <div class="card idcard"><span><small>Your account ID</small><b id="meCode"></b></span><button id="copyId" class="ghost">Copy</button><button id="shareId">Share</button></div>
     <h3 id="recentTitle" hidden>Your people</h3>
     <ul class="people" id="recent"></ul>
   </div>
