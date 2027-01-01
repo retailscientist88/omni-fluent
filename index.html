@@ -457,7 +457,7 @@ const offline = () => lang(side.A).pack && lang(side.B).pack;
 const lacking = () => S.how !== 'online' && offline() && !(gready(lang(side.A), lang(side.B)) && gready(lang(side.B), lang(side.A))) ? [lang(side.A), lang(side.B)].filter(l => !ready(l)) : [];
 const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB';
 const names = ls => ls.map(l => l.name).join(' and ');
-let getting = null, strip = 0, todo = 'packs';
+let getting = null, strip = 0, todo = 'packs', skip = false;
 async function showPack() { // the bar under the title: what the chosen languages still need
   const bar = $('#pack'), me = ++strip;
   if (getting) return;
@@ -466,14 +466,14 @@ async function showPack() { // the bar under the title: what the chosen language
   $('#later').hidden = true; todo = 'packs';
   if (google === 'get') {
     bar.hidden = false; $('#bar').hidden = true; todo = 'google';
-    $('#get').hidden = false; $('#get').textContent = 'Download';
+    $('#get').hidden = $('#later').hidden = false; $('#get').textContent = 'Download'; $('#later').textContent = 'Skip';
     $('#need').textContent = `Your phone has Google's own translator for ${names([lang(side.A), lang(side.B)])}. Download it once to use it offline.`;
     return;
   }
   const need = lacking();
   if (!need.length && !voices && !S.later && [lang(side.A), lang(side.B)].some(l => speaks(l.code))) {
     bar.hidden = false; $('#bar').hidden = true; todo = 'voices';
-    $('#get').hidden = $('#later').hidden = false; $('#get').textContent = `Download ${VOICE_MB} MB`;
+    $('#get').hidden = $('#later').hidden = false; $('#get').textContent = `Download ${VOICE_MB} MB`; $('#later').textContent = 'Not now';
     $('#need').textContent = "Add the app's own voices: a man and a woman, in 31 languages.";
     return;
   }
@@ -487,12 +487,19 @@ async function showPack() { // the bar under the title: what the chosen language
 }
 async function getGoogle() {
   const a = lang(side.A), b = lang(side.B), got = [0, 0];
-  const show = (i, n) => { got[i] = n; $('#bar').value = (got[0] + got[1]) / 2; };
+  let heard = Date.now();
+  const show = (i, n) => { if (n > got[i]) heard = Date.now(); got[i] = n; $('#bar').value = (got[0] + got[1]) / 2; };
   const jobs = [gmake(a, b, n => show(0, n)), gmake(b, a, n => show(1, n))]; // straight from the tap, as Chrome requires
   getting = [a]; strip++;
   $('#get').hidden = true; $('#bar').hidden = false; $('#bar').value = 0; $('#need').textContent = "Downloading Google's translator…";
-  await Promise.allSettled(jobs);
-  getting = null; showPack(); // if Chrome refused, this falls back to the app's own packs
+  $('#later').hidden = false; $('#later').textContent = 'Skip';
+  skip = false;
+  const all = Promise.allSettled(jobs).then(r => { skip ||= r.some(x => x.status === 'rejected'); return true; });
+  // No progress for 40 seconds, a refusal or a tap on Skip: use the app's own packs instead
+  while (!await Promise.race([all, new Promise(ok => setTimeout(ok, 500, false))])) if (skip || Date.now() - heard > 40000) { skip = true; break; }
+  getting = null;
+  if (skip) { S.how = 'packs'; save(); paint(); }
+  showPack();
 }
 async function getVoices() {
   if (getting) return;
@@ -778,7 +785,10 @@ $('#wait').onchange = e => { S.wait = +e.target.value; save(); };
 $('#own').onchange = e => { S.own = e.target.value; save(); };
 $('#tryM').onclick = () => tryVoice('m'); $('#tryF').onclick = () => tryVoice('f'); $('#tryO').onclick = () => tryVoice('');
 $('#get').onclick = () => todo === 'google' ? getGoogle() : todo === 'voices' ? getVoices() : getPacks(lacking());
-$('#later').onclick = () => { S.later = true; save(); showPack(); };
+$('#later').onclick = () => {
+  if (todo === 'google') { skip = true; S.how = 'packs'; paint(); } else S.later = true;
+  save(); if (!getting) showPack();
+};
 $('#how').onchange = e => { S.how = e.target.value; save(); showPack(); };
 $('#close').onclick = () => $('#dlg').close();
 $('#clear').onclick = () => { S.log = []; save(); showLog(); };
