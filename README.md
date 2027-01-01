@@ -5,7 +5,9 @@ Two-way voice translator for the browser. Tap a mic, speak, and hear it in the o
 
 Live at https://retailscientist88.github.io/omni-fluent/ (Chrome recommended).
 
-- **Translation** runs on the device. Each language is downloaded once and kept in the browser's storage.
+- **Translation** is online first, with the downloaded language packs as the offline backup.
+- **Smart mode:** with the user's own Gemini API key, the recording itself goes to Google's Gemini, which hears tone as well as words. The key stays in that browser and must never be added to this repository.
+- Without a key, online translation uses MyMemory.
 - **Engine:** Mozilla's Bergamot translator, in `engine/` (MPL-2.0, see `engine/LICENSE`), from https://github.com/mozilla/translate
 - **Language packs:** Firefox Translations models (MPL-2.0), from a fixed revision of https://huggingface.co/midudev/firefox-translations
 - **Online only:** Punjabi, Filipino and Swahili have no pack yet and use MyMemory.
