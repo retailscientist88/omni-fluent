@@ -37,10 +37,9 @@
       <label><span>Mother tongue</span><select id="youLang"></select></label>
       <button type="button" id="voiceEdit" aria-expanded="false"><span>Voice</span><span class="val" id="voiceNow"></span></button>
     </div>
-    <p class="hint" id="youHint">You always speak and hear your mother tongue.</p>
     <div class="card voicebox" id="voiceBox">
       <h3>Your voice</h3>
-      <p>Tap the mic and read this aloud. Only your pitch is saved, never the recording.</p>
+      <p>Tap the mic and read this aloud. Your recording is not saved.</p>
       <p id="readMe" dir="auto"></p>
       <button class="mic" id="readMic" aria-label="Measure my voice"></button>
       <p id="readNote" class="msg" role="status"></p>
@@ -75,7 +74,7 @@
 <section class="screen" id="s-net" hidden>
   <header class="bar1"><button class="icon back" data-go="home" aria-label="Back"></button><h2>Talk online</h2><button class="icon q" data-how="net" aria-label="How this works">?</button></header>
   <div class="body">
-    <form class="find" id="findForm"><label>Connect with an account ID<span><input id="findCode" autocapitalize="characters" autocomplete="off" placeholder="ABCD-2345" maxlength="12"><button class="main">Ask</button></span></label></form>
+    <form class="find" id="findForm"><label>Their account ID<span><input id="findCode" autocapitalize="characters" autocomplete="off" placeholder="ABCD-2345" maxlength="12"><button class="main">Ask</button></span></label></form>
     <p id="findNote" class="msg" role="status"></p>
     <ul class="people" id="people"></ul>
   </div>
@@ -129,25 +128,28 @@
   <div class="themes" id="themes" role="group" aria-label="Appearance"><button type="button" data-look="light">Light</button><button type="button" data-look="dark">Dark</button><button type="button" data-look="auto">Automatic</button></div>
   <div class="smart card">
     <h3>Smart mode</h3>
-    <p>Google's Gemini listens to your recording, so it hears tone and questions, and speaks with natural voices. Offline, the app's own translator takes over.</p>
+    <p>Better translation and voices, by Gemini.</p>
     <ol id="keySteps">
-      <li><span>Sign in to Google and tap the copy icon beside your key. New to it? Google makes the first key for you.</span><a class="main" id="keyOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key</a></li>
-      <li><span>Come back here.</span><button class="wide" id="keyPaste">Paste my key</button></li>
+      <li><span>Sign in to Google and copy your key.</span><a class="main" id="keyOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key</a></li>
+      <li><span>Come back and paste it.</span><button class="wide" id="keyPaste">Paste my key</button></li>
     </ol>
     <p id="keyHand" hidden><input id="key" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Paste here"></p>
     <button id="keyDrop" hidden>Remove key</button>
     <p id="keyNote" class="msg" role="status"></p>
-    <p><small>Your recordings go to Google. On a free key, Google may use them to improve its products and people may review them, so avoid private matters.</small></p>
+    <p><small>Recordings go to Google. With a free key, Google may use them and people may review them, so avoid private matters.</small></p>
   </div>
-  <label class="row"><span>Take turns automatically<small>On one phone, the other person's mic opens after each translation</small></span><input type="checkbox" id="free"></label>
-  <label class="row"><span>Translate after a silence of</span><select id="wait"><option value="1">1 second</option><option value="1.5">1.5 seconds (recommended)</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
-  <label class="row stack"><span>Translate<small>Offline needs both languages downloaded. Online is usually more accurate.</small></span><select id="how"><option value="auto">Online first, offline backup</option><option value="local">Offline first, online backup</option><option value="offline">Offline only</option></select></label>
-  <p class="row"><span>Large offline voices<small>A man and a woman in 31 languages. Needs a newer phone. All voices are computer-generated.</small></span><button id="voicesBtn">Download</button></p>
-  <label class="row"><span>This device's own voice sounds like<small>Used only when no better voice is available</small></span><select id="own"><option value="f">A woman</option><option value="m">A man</option></select></label>
-  <p class="try"><button id="tryO">Device</button><button id="tryM">Man</button><button id="tryF">Woman</button></p>
-  <h3 class="lh">Offline languages</h3>
+  <label class="row"><span>Take turns automatically<small>Their mic opens after you speak</small></span><input type="checkbox" id="free"></label>
+  <label class="row"><span>Translate after silence</span><select id="wait"><option value="1">1 second</option><option value="1.5">1.5 seconds</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
+  <label class="row stack"><span>Translate<small>Online is more accurate. Offline needs downloads.</small></span><select id="how"><option value="auto">Online first, offline backup</option><option value="local">Offline first, online backup</option><option value="offline">Offline only</option></select></label>
+  <details><summary>Offline voices</summary>
+  <p class="row"><span>Large voices<small>31 languages, computer-generated. Needs a newer phone.</small></span><button id="voicesBtn">Download</button></p>
+  <label class="row"><span>This phone's voice is<small>Used only as a last resort</small></span><select id="own"><option value="f">A woman</option><option value="m">A man</option></select></label>
+  <p class="try"><button id="tryO">Hear phone</button><button id="tryM">Hear man</button><button id="tryF">Hear woman</button></p>
+  </details>
+  <details><summary>Offline languages</summary>
   <p class="try"><button id="allBtn">Get all languages</button></p>
   <ul id="packs"></ul>
+  </details>
 </dialog>
 
 <dialog id="guide" aria-labelledby="howTitle">

@@ -67,7 +67,7 @@ const KEY = 'voice-translator-web-1';
 let S = {A:'en-US', B:'ar-AE', face:false, log:[], va:'auto', vb:'auto', free:true, wait:1.5, own:'f', how:'auto', later:false, fullTry:false, fullBad:false, laterAI:false, noG:false, v:0};
 try { S = {...S, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
 if (S.v < 2) { S.noG = S.how === 'packs'; S.how = 'auto'; S.v = 2; } // one rule now: online first, offline as the backup
-if (S.v < 3) { if (S.wait === 5) S.wait = 1.5; S.v = 3; } // five seconds of silence made every turn slow
+if (S.v < 4) { S.wait = 1.5; S.v = 4; } // 1.5 seconds of silence for everyone, until they choose another
 if (S.fullTry) { S.fullTry = false; S.fullBad = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
@@ -141,7 +141,7 @@ let check = null, heardHz = 0;
 async function checkVoice(s) { // phones cannot share the mic with speech recognition, so they check once first
   const me = check = {s};
   s.el.classList.add('on');
-  note(s, 'First, say anything so I can match your voice…');
+  note(s, 'Say anything, so I can match your voice…');
   const m = voiceMeter();
   try {
     await m.ready;
@@ -154,7 +154,7 @@ async function checkVoice(s) { // phones cannot share the mic with speech recogn
   if (g) s.heardAs = g;
   s.checked = true;
   paint();
-  note(s, g ? `Heard a ${g === 'm' ? "man's" : "woman's"} voice (${heardHz} Hz). Wrong? Change it in the menu above.` : "I couldn't tell. Choose a man's or woman's voice in the menu above.");
+  note(s, g ? `Heard a ${g === 'm' ? "man's" : "woman's"} voice. Change it above if wrong.` : "Not sure. Choose a voice above.");
   await new Promise(ok => setTimeout(ok, 2200));
   if (check || live) return false;
   await new Promise(ok => setTimeout(ok, 50)); // let the phone release the mic
@@ -519,29 +519,29 @@ async function showPack() { // the bar under the title: what the chosen language
   if (online() && !aiKey && !S.laterAI && S.how !== 'local') {
     bar.hidden = false; $('#bar').hidden = true; todo = 'ai';
     $('#get').hidden = $('#later').hidden = false; $('#get').textContent = 'Set up'; $('#later').textContent = 'Not now';
-    $('#need').textContent = 'Get better, faster translation and natural voices with a free Google key.';
+    $('#need').textContent = 'Better translation and voices with a free Google key.';
     return;
   }
   if (google === 'get') {
     bar.hidden = false; $('#bar').hidden = true; todo = 'google';
     $('#get').hidden = $('#later').hidden = false; $('#get').textContent = 'Download'; $('#later').textContent = 'Skip';
-    $('#need').textContent = `Your phone has Google's own translator for ${names([lang(side.A), lang(side.B)])}. Download it once, for when there is no internet.`;
+    $('#need').textContent = `Download Google's offline ${names([lang(side.A), lang(side.B)])}.`;
     return;
   }
   const need = lacking();
   if (!need.length && !voices && !S.later && [lang(side.A), lang(side.B)].some(l => speaks(l.code) && !LITE.has(base(l.code)) && base(l.code) !== 'en')) {
     bar.hidden = false; $('#bar').hidden = true; todo = 'voices';
     $('#get').hidden = $('#later').hidden = false; $('#get').textContent = `Download ${VOICE_MB} MB`; $('#later').textContent = 'Not now';
-    $('#need').textContent = "Your language needs the app's large voices to speak: a man and a woman, in 31 languages.";
+    $('#need').textContent = "Add voices so your language can be spoken.";
     return;
   }
   bar.hidden = !need.length;
   $('#bar').hidden = true;
   if (!need.length) { if (google !== 'ready' && offline() && [lang(side.A), lang(side.B)].every(ready)) ask('warm', {pairs: [...route(lang(side.A), lang(side.B)), ...route(lang(side.B), lang(side.A))]}).catch(() => {}); return; }
   $('#get').hidden = false; $('#get').textContent = 'Download';
-  $('#need').textContent = `Download ${names(need)} once to use ${need.length > 1 ? 'them' : 'it'} without internet.`;
+  $('#need').textContent = `Use ${names(need)} without internet.`;
   try { const n = await ask('size', {pairs: need.flatMap(both)}); if (me === strip && !getting) $('#get').textContent = `Download ${mb(n)}`; }
-  catch { if (me === strip && !getting) $('#need').textContent = `Download ${names(need)} once to use ${need.length > 1 ? 'them' : 'it'} without internet.`; }
+  catch { if (me === strip && !getting) $('#need').textContent = `Use ${names(need)} without internet.`; }
 }
 async function getGoogle() {
   const a = lang(side.A), b = lang(side.B), got = [0, 0];
@@ -617,7 +617,7 @@ function listPacks() {
   vb.onclick = () => { if (voices) return dropVoices(); $('#opts').close(); getVoices(); };
   const rest = LANGS.filter(l => l.pack && l.pack !== 'en' && !ready(l)), all = $('#allBtn');
   all.hidden = !rest.length; all.disabled = !!getting;
-  all.textContent = `Get all ${rest.length} languages, about ${mb(rest.length * 65e6)}`;
+  all.textContent = `Get all ${rest.length}, about ${mb(rest.length * 65e6)}`;
   all.onclick = () => { $('#opts').close(); getPacks(rest); };
   for (const region of ['Indian', 'Asian', 'European', 'African']) {
     const ls = LANGS.filter(l => l.region === region && l.pack), left = ls.filter(l => !ready(l));
@@ -627,7 +627,7 @@ function listPacks() {
       ul.append(li);
     };
     row(region + ' languages', left.length > 1 ? `Get all ${left.length}, about ${mb(left.length * 65e6)}` : '', () => { $('#opts').close(); getPacks(left); }, true);
-    for (const l of ls) ready(l) ? row(l.name + ', on this phone', 'Remove', () => dropPack(l)) : row(l.name, 'Download', () => { $('#opts').close(); getPacks([l]); });
+    for (const l of ls) ready(l) ? row(l.name + ' ✓', 'Remove', () => dropPack(l)) : row(l.name, 'Download', () => { $('#opts').close(); getPacks([l]); });
   }
 }
 
@@ -845,7 +845,7 @@ async function translate(s, wav, ahead) {
       me.signal.addEventListener('abort', () => { ahead?.ctl.abort(); ahead?.voice?.stop(); });
       const a = await (ahead ? ahead.turn.catch(e => { if (me.signal.aborted || /^(key|limit)$/.test(e.message)) throw e; return aiTurn(from, to, voiceOf(s), {text, wav}, me.signal); }) : aiTurn(from, to, voiceOf(s), {text, wav}, me.signal));
       if (job !== me) return;
-      if (wav && !a.heard) { note(o); return note(s, 'I did not catch that. Tap the mic and try again.'); }
+      if (wav && !a.heard) { note(o); return note(s, 'Did not catch that. Try again.'); }
       if (wav) { text = a.heard; s.text.value = text; }
       out = a.translation;
       if (!out) throw Error('no answer');
@@ -880,9 +880,9 @@ async function translate(s, wav, ahead) {
     s.go.hidden = !s.text.value.trim();
     if (wav) plainNext = true;
     if (/^(key|limit)$/.test(e?.message) && (wav || e.message === 'key')) aiRest = Date.now() + 300000;
-    note(s, e?.message === 'key' ? 'Google did not accept your key. Add it again in Settings. Until then, tap the mic to use the basic translator.'
+    note(s, e?.message === 'key' ? 'Google refused your key. Add it again in Settings, or tap the mic for basic translation.'
       : wav ? `Smart mode did not answer (${e?.message === 'limit' ? 'free limit reached for now' : e?.message}). Tap the mic again to use the backup translator.`
-      : e?.message === 'missing' ? 'Download the language first, using the bar above.'
+      : e?.message === 'missing' ? 'Download the language above first.'
       : e?.message === 'limit' ? 'The free daily translation limit is used up. Try again tomorrow.'
       : !navigator.onLine ? 'You are offline. Connect to the internet, then tap Translate.'
       : 'The translation did not come through. Tap Translate to try again.');
@@ -934,13 +934,13 @@ function finish(msg) {
   if (g) { l.s.heardAs = g; paint(); }
   if (l.kind === 'ai' && l.wav) { note(l.s); translate(l.s, l.wav, l.ahead); byMic = job; }
   else if ((l.done + l.guess).trim()) { note(l.s); translate(l.s); byMic = job; }
-  else note(l.s, msg ?? 'I did not hear anything. Tap the mic and try again.');
+  else note(l.s, msg ?? 'Heard nothing. Try again.');
 }
 function keyboard(s) {
   note(s, srBlocked ? 'This browser cannot listen. Open this page in Chrome, or type here.' : NATIVE ? 'The mic is blocked. Allow it in the phone settings for this app.' : 'The mic is blocked. Tap the icon beside the web address, allow Microphone, then try again.');
 }
 async function listen(s) {
-  if (!live && !online() && lacking().length) { note(s, getting ? 'Almost ready. Wait for the download to finish.' : 'Download the language first, using the bar above.'); return; }
+  if (!live && !online() && lacking().length) { note(s, getting ? 'Almost ready. Still downloading.' : 'Download the language above first.'); return; }
   if (check) { const same = check.s === s; check = null; note(s); if (same) return; }
   if (live) { const same = live.s === s; live.stop(); if (same) return; finish(''); }
   job?.abort(); job = null;
@@ -1016,7 +1016,7 @@ for (const s of Object.values(side)) {
   s.voice.onchange = () => {
     const again = s.voice.value === 'again';
     S['v' + s.k.toLowerCase()] = again ? 'auto' : s.voice.value;
-    if (again) { s.heardAs = ''; s.checked = false; note(s, 'Tap the mic and speak to match your voice.'); }
+    if (again) { s.heardAs = ''; s.checked = false; note(s, 'Tap the mic to match your voice.'); }
     save(); paint();
   };
   s.sel.onchange = () => {
@@ -1072,7 +1072,7 @@ function keyState(t) {
 }
 async function useKey(raw) {
   const k = (String(raw).match(/[\w.\-]{30,}/) || [''])[0]; // ignore spaces or words copied along with it
-  if (!k) return keyState('That does not look like a key. In Google, tap the copy icon beside your key, then come back and tap Paste.');
+  if (!k) return keyState('That is not a key. Copy it in Google, then tap Paste.');
   keyState('Checking with Google…');
   try {
     const res = await fetch(GEMINI + '?pageSize=1', {headers: {'x-goog-api-key': k}});

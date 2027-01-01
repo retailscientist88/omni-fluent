@@ -188,8 +188,8 @@ function paintYou() {
   const box = $('#voiceChips'); box.textContent = '';
   for (const [name, label] of CAST[you.sex] || []) box.append(el('button', {type: 'button', textContent: label, className: name === you.voice ? 'on' : '', onclick() {
     you.voice = name; paintYou();
-    if (smart()) { hush(); unlock(); webSpeak($('#readMe').textContent, you.sex, name).catch(() => toast('That sample could not play. The choice is kept.')); }
-    else toast('Chosen. You can hear it once Smart mode is set up in Settings.');
+    if (smart()) { hush(); unlock(); webSpeak($('#readMe').textContent, you.sex, name).catch(() => toast('Sample unavailable. Choice kept.')); }
+    else toast('Saved. Set up Smart mode to hear it.');
   }}));
 }
 $('#youLang').onchange = e => { you.lang = e.target.value; paintYou(); };
@@ -203,8 +203,8 @@ $('#readMic').onclick = async () => {
     await m.ready;
     for (let i = 0; i < 200 && !me.stopNow && m.found.length < 60; i++) { await new Promise(ok => setTimeout(ok, 100)); if (m.found.length > 4) say(`Hearing you: ${Math.min(99, Math.round(m.found.length / 60 * 100))}%`); }
     const n = m.found.length, g = m.stop();
-    if (!g || n < 15) say('I could not hear enough. Move closer to the phone and try again.');
-    else { you.pitch = Math.round(Math.min(500, Math.max(50, heardHz))); you.sex = g; you.voice = nearVoice(g, you.pitch); paintYou(); say(`Your pitch is ${you.pitch} Hz. Change the voice below if it does not suit you.`); }
+    if (!g || n < 15) say('Too quiet. Move closer and try again.');
+    else { you.pitch = Math.round(Math.min(500, Math.max(50, heardHz))); you.sex = g; you.voice = nearVoice(g, you.pitch); paintYou(); say(`Voice matched (${you.pitch} Hz). You can change it below.`); }
   } catch { m.stop(); say('The mic is blocked. Allow it for this app, then try again.'); }
   reading = null; $('#readMic').classList.remove('on'); $('#readMic').innerHTML = MIC;
 };
@@ -212,7 +212,7 @@ $('#youBack').onclick = () => goHome();
 $('#youSave').onclick = async () => {
   const say = t => { $('#youNote').textContent = t; }; you.name = $('#youName').value.trim();
   if (!you.name) return say('Add your name first.');
-  if (!you.sex) return say('Read the sentence above, so the app knows your voice.');
+  if (!you.sex) return say('Read the sentence above first.');
   const row = {name: you.name, lang: you.lang, sex: you.sex, pitch: you.pitch || null, voice: you.voice || null};
   $('#youSave').disabled = true; say('Saving…');
   try {
@@ -263,7 +263,7 @@ async function sendTurn(text, out) { // called by app.js when something has been
   const s = side.A, to = remote, body = {s: clean(text), d: clean(out), f: S.A, t: to.lang, g: profile.sex || voiceOf(s), p: profile.pitch || 0, v: profile.voice || ''};
   s.text.value = ''; s.go.hidden = s.ask.hidden = s.play.hidden = true; note(s, 'Sending…');
   try { await to.send(body); if (remote === to) { bubble(true, body.s, body.d); note(s); } }
-  catch { if (remote === to) { s.text.value = text; s.go.hidden = false; note(s, 'Not sent. Check the connection and tap Translate to try again.'); } }
+  catch { if (remote === to) { s.text.value = text; s.go.hidden = false; note(s, 'Not sent. Tap Translate to try again.'); } }
 }
 async function heardFrom(body, old) { // something the other person said
   const from = remote; if (!from) return;
@@ -343,7 +343,7 @@ async function talkTo(l) {
   try {
     const m = await db(`messages?link_id=eq.${l.id}&order=id.desc&limit=40`); if (chatLink !== l.id) return;
     for (const x of m.reverse()) { lastId = x.id; seenIds.add(x.id); x.sender === session.id ? bubble(true, clean(x.body.s), clean(x.body.d)) : await heardFrom(x.body, true); }
-    if (!m.length) sysLine(`Tap the mic and speak ${byCode(S.A).name}. ${remote.name} hears ${byCode(remote.lang).name}. Messages are kept for 30 days.`);
+    if (!m.length) sysLine(`Speak ${byCode(S.A).name}. ${remote.name} hears ${byCode(remote.lang).name}.`);
   } catch { sysLine('Earlier messages could not load.'); }
   pulling = false; if (again) pull();
 }
@@ -358,8 +358,8 @@ async function pull() {
 let nearOn = false, nearPeer = null;
 $('#goNear').onclick = () => {
   unlock(); show('near'); $('#nearList').textContent = ''; $('#getApp').hidden = !!NATIVE;
-  if (!NATIVE) { $('#nearNote').textContent = /Android/i.test(navigator.userAgent) ? 'Nearby uses Bluetooth, which needs the Android app on both phones.' : 'Nearby uses Bluetooth between two Android phones with the app installed.'; return; }
-  nearOn = true; $('#nearNote').textContent = 'Looking for phones nearby. Open Talk nearby on the other phone too.';
+  if (!NATIVE) { $('#nearNote').textContent = /Android/i.test(navigator.userAgent) ? 'This needs the Android app on both phones.' : 'This needs two Android phones with the app.'; return; }
+  nearOn = true; $('#nearNote').textContent = 'Looking… Open Talk nearby on the other phone too.';
   NATIVE.nearStart(JSON.stringify([profile.name.slice(0, 24), profile.lang]));
   firstTime('near');
 };
@@ -377,7 +377,7 @@ nlisten.near = async m => {
   } else if (m.e === 'open') { nearPeer = {ep: m.ep, ...nearName(m.name)}; NATIVE.nearSend(JSON.stringify({hi: 1, name: profile.name, lang: profile.lang, sex: profile.sex, pitch: profile.pitch, voice: profile.voice})); $('#nearNote').textContent = 'Connected. Starting…'; }
   else if (m.e === 'data' && nearPeer) {
     let b; try { b = JSON.parse(m.data); } catch { return; }
-    if (b.hi && !remote) enterChat({...peerFrom(b), kind: 'near', async send(body) { if (!nearPeer || !NATIVE.nearSend(JSON.stringify(body))) throw Error('not connected'); }, close: stopNear}), sysLine(`Connected without internet. Speak ${byCode(S.A).name}, and ${remote.name} hears ${byCode(remote.lang).name}.`);
+    if (b.hi && !remote) enterChat({...peerFrom(b), kind: 'near', async send(body) { if (!nearPeer || !NATIVE.nearSend(JSON.stringify(body))) throw Error('not connected'); }, close: stopNear}), sysLine(`Connected. Speak ${byCode(S.A).name}. ${remote.name} hears ${byCode(remote.lang).name}.`);
     else if (!b.hi && remote?.kind === 'near') heardFrom(b);
   } else if (m.e === 'closed' || m.e === 'refused') {
     nearPeer = null; const b = row(m.ep)?.querySelector('button'); if (b) { b.disabled = false; b.textContent = 'Connect'; }
@@ -416,17 +416,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && lo
 
 // ---- How each way of talking works: shown once the first time, and behind the ? after that ----
 const HOW = {
-  one: ['Share this phone', 'For two people in the same place.', ['Choose their language at the top. Yours is already set.', 'Tap your mic and speak. When you pause, the phone says it in their language.', 'Their mic then opens by itself, so they can answer.'], 'Sitting opposite each other? Tap Flip and their half turns to face them. Without internet, download both languages first.'],
-  net: ['Talk online', 'For two people in different places.', ['Ask for their account ID, type it in and tap Ask. Or share your own ID from the home screen.', 'They accept once. After that, they stay in your list.', 'Tap Talk, then the mic. They hear you in their language, and you hear them in yours.'], 'You both need an account and internet. Messages are kept for 30 days.'],
-  near: ['Talk nearby', 'For two people close together without internet.', ['Turn on Bluetooth and open Talk nearby on both phones.', 'Tap their name, and check that both phones show the same code.', 'Tap the mic and speak. Each phone says it in its owner\'s language.'], 'You both need the Android app. Before you go offline, sign in and download both languages.']
+  one: ['Share this phone', 'Two people, one phone.', ['Choose their language.', 'Tap your mic and speak.', 'Their mic opens next, so they can reply.'], 'Tap Flip if they sit opposite you.'],
+  net: ['Talk online', 'Two people, anywhere.', ['Enter their account ID and tap Ask.', 'They accept, just once.', 'Tap Talk, then the mic.'], 'Both need an account and internet. Messages are kept for 30 days.'],
+  near: ['Talk nearby', 'Two phones, no internet.', ['Open Talk nearby on both phones.', 'Tap their name and compare codes.', 'Tap the mic and speak.'], 'Both need the Android app and Bluetooth on. Sign in and download both languages before you go offline.']
 };
 function howTo(k) {
-  const [t, who, steps, tip] = HOW[k] || ['Which one should I use?'];
+  const [t, who, steps, tip] = HOW[k] || ['Which one?'];
   $('#howTitle').textContent = t;
   const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
   const box = $('#howBody'); box.textContent = '';
   if (steps) { const ol = document.createElement('ol'); steps.forEach(x => ol.append(el('li', x))); box.append(el('p', who, 'who2'), ol, el('p', tip, 'tip')); }
-  else for (const [q, a] of [['You are face to face, with one phone', 'Share this phone'], ['They are in another place', 'Talk online'], ['You are close by, with no internet', 'Talk nearby']]) { const p = document.createElement('p'); p.className = 'pair'; p.append(el('span', q), el('b', a)); box.append(p); }
+  else for (const [q, a] of [['Face to face, one phone', 'Share this phone'], ['In different places', 'Talk online'], ['Close by, no internet', 'Talk nearby']]) { const p = document.createElement('p'); p.className = 'pair'; p.append(el('span', q), el('b', a)); box.append(p); }
   $('#guide').showModal();
 }
 function firstTime(k) { let seen = ''; try { seen = localStorage.getItem('geolingo-seen') || ''; if (!seen.includes(k + ';')) localStorage.setItem('geolingo-seen', seen + k + ';'); } catch { return; } if (!seen.includes(k + ';')) howTo(k); }
