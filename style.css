@@ -117,7 +117,7 @@ input[type=checkbox]{appearance:none;width:52px;height:32px;border-radius:16px;b
 .card,.mode,#b,#a,.people li,#pack,#talk li:not(.sys){box-shadow:var(--shade)}.smart.card{box-shadow:none}
 #talk .sys{background:var(--bg);border-radius:16px;padding:6px 14px;box-shadow:none}
 .bar1{background:linear-gradient(var(--bg) 82%,transparent);position:relative;z-index:1}
-/* Hello in Russian, Mandarin, Tamil, Spanish and Swedish: behind every screen, and lightly inside the large panels */
+/* Hello in 24 languages: behind every screen, and lightly inside the large panels */
 body::before,.one::before,.side::before{content:"";position:absolute;inset:0;pointer-events:none;-webkit-mask:url(hello.svg) 50% 0/400px;mask:url(hello.svg) 50% 0/400px}
 body::before{position:fixed;background:repeating-linear-gradient(115deg,var(--sun) 0 60px,var(--netink) 150px 210px,var(--nearink) 300px 360px,var(--sun) 450px)}
 .one,.side{position:relative;overflow:hidden}.one::before,.side::before{background:currentColor;opacity:.38;-webkit-mask-size:330px;mask-size:330px}
