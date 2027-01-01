@@ -184,7 +184,7 @@ const onThisPhone = code => { // does this language speak without internet?
   try { return !!NATIVE && JSON.parse(NATIVE.voices(code)).length > 0; } catch { return false; }
 };
 const readVoices = async () => {
-  try { voices = !!await (await caches.open('omni-voice-1')).match(new URL('engine/voice/ready', location.href).href); } catch {}
+  try { voices = !!await (await caches.open('omni-voice-1')).match(new URL('engine/voice/ready2', location.href).href); } catch {}
   try { lite = new Set((await (await caches.open('omni-lite-1')).keys()).map(r => r.url).filter(u => u.includes('/engine/lite2/')).map(u => u.split('/lite2/')[1])); } catch {}
 };
 function voiceAsk(type, args = {}, on = {}, which = 'full') {

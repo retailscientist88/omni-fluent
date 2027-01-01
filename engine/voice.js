@@ -58,7 +58,7 @@ onmessage = ({data: {id, type, text, lang, g}}) => {
       installing = type === 'install'; if (installing) tts = null; // look at every file again, so nothing is left out
       const seen = {};
       const say = await load(p => { if (type === 'install' && p.status === 'progress') { seen[p.file] = p.loaded; postMessage({id, progress: Object.values(seen).reduce((a, b) => a + b, 0)}); } });
-      if (type === 'install') { await style('m'); await style('f'); await (await caches.open('omni-voice-1')).put(new URL('voice/ready', self.location), new Response('1')); }
+      if (type === 'install') { await style('m'); await style('f'); await (await caches.open('omni-voice-1')).put(new URL('voice/ready2', self.location), new Response('1')); }
       if (type === 'speak') {
         const speaker_embeddings = await style(g);
         for (const p of pieces(text, lang === 'ko' || lang === 'ja' ? 100 : 200)) {
