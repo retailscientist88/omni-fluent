@@ -9,7 +9,7 @@ Voice translator for Android, with a web version. Create an account, save your m
 
 Android app: https://github.com/retailscientist88/omni-fluent/releases/latest/download/geolingo.apk
 
-Web version: https://retailscientist88.github.io/omni-fluent/ (Chrome recommended).
+Web version: https://geolingo.org/ (Chrome recommended).
 
 - **Translation** is online first, with the downloaded language packs as the offline backup.
 - **Smart mode:** with the user's own Gemini API key, the recording itself goes to Google's Gemini, which hears tone as well as words. The key stays in that browser and must never be added to this repository.
