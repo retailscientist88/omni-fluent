@@ -1,5 +1,13 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Download check</title><pre id="o">running</pre><script>
-(async()=>{const o=document.getElementById('o'),B='https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/';const L=[];const p=t=>{L.push(t);o.textContent=L.join('\n')};
-try{const r=await fetch(B+'db/models.json');const j=await r.json();p('ok '+r.status);p('top '+Object.keys(j));const m=j.models||j;const k=Object.keys(m);p(k.length+' pairs: '+k.join(' '));p(JSON.stringify(m['en-hi']).slice(0,5000));
-const f=JSON.stringify(m['en-hi']).match(/"path":"([^"]+lex[^"]+)"/);if(f){p(f[1]);const q=await fetch((j.baseUrl?j.baseUrl.replace(/\/?$/,'/'):B)+f[1]);const b=await q.arrayBuffer();p('file '+q.status+' '+b.byteLength+' '+[...new Uint8Array(b,0,4)])}}catch(e){p('ERR '+e)}p('done')})()
+(async()=>{const o=document.getElementById('o');const L=[];const p=t=>{L.push(t);o.textContent=L.join('\n')};
+const S='https://firefox.settings.services.mozilla.com/v1/';let base='https://firefox-settings-attachments.cdn.mozilla.net/';
+try{const i=await(await fetch(S)).json();base=i.capabilities.attachments.base_url;p('base '+base)}catch(e){p('root ERR '+e)}
+for(const c of ['translations-models','translations-models-v2','translations-wasm','translations-wasm-v2'])try{
+const r=await fetch(S+'buckets/main/collections/'+c+'/records');const j=await r.json();const d=j.data||[];p('\n'+c+' '+r.status+' n='+d.length);
+if(c.includes('models')){const m={};for(const x of d){const k=(x.fromLang||x.sourceLanguage)+(x.toLang||x.targetLanguage);(m[k]??=new Set).add([x.version,x.architecture,x.filter_expression].filter(Boolean).join('|'))}p(Object.entries(m).map(([k,v])=>k+':'+[...v].join('/')).join(' ').slice(0,9000));
+p(JSON.stringify(d.filter(x=>(x.fromLang||x.sourceLanguage)=='en'&&(x.toLang||x.targetLanguage)=='hi')).slice(0,2500));
+const f=d.filter(x=>x.fileType=='lex')[0];const q=await fetch(base+f.attachment.location);const b=await q.arrayBuffer();p('FILE '+q.status+' '+b.byteLength+' of '+f.attachment.size+' head '+[...new Uint8Array(b,0,6)])}
+else p(JSON.stringify(d).slice(0,1500))}catch(e){p(c+' ERR '+e)}
+try{const r=await fetch('https://huggingface.co/rhasspy/piper-voices/resolve/main/voices.json');const j=await r.json();p('\nHF '+r.status+' '+Object.entries(j).filter(([k])=>/^(ar|hi|ml|te|ur|fa|zh|vi|id|ne|bn|ta)/.test(k)).map(([k,v])=>k+' '+v.num_speakers).join(', '))}catch(e){p('HF ERR '+e)}
+p('\ndone')})()
 </script>
