@@ -9,12 +9,14 @@ self.fetch = async (u, o) => {
   try { const r = await online(u, o); if (fixed && r.ok) await box.put(url, r.clone()); return r; }
   catch (e) { if (installing) throw e; return new Response('', {status: 404}); }
 };
+const CDN = 'https://cdn.jsdelivr.net/npm/', ORT = CDN + 'onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.asyncify.'; // the version this library is built for
 const program = async () => { // kept on the phone, so the voices also start without internet
   if (pipeline) return;
-  const u = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js', box = await caches.open('omni-voice-1');
-  let r = await box.match(u); if (!r) { const f = await fetch(u); if (!f.ok) throw Error('download'); await box.put(u, f.clone()); r = f; }
-  const m = await import(URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'text/javascript'})));
-  m.env.allowLocalModels = false; pipeline = m.pipeline;
+  const local = async (u, type) => { const r = await fetch(u); if (!r.ok) throw Error('download'); return URL.createObjectURL(new Blob([await r.arrayBuffer()], {type})); };
+  const [lib, mjs, wasm] = await Promise.all([local(CDN + '@huggingface/transformers@4.4.0/dist/transformers.min.js', 'text/javascript'), local(ORT + 'mjs', 'text/javascript'), local(ORT + 'wasm', 'application/wasm')]);
+  const m = await import(lib);
+  m.env.allowLocalModels = false; m.env.useWasmCache = false; m.env.backends.onnx.wasm.wasmPaths = {mjs, wasm};
+  pipeline = m.pipeline;
 };
 const REPO = 'open-world-group/Supertonic-3-ONNX', REV = '0642207fc25f1a390cde0d7a4536de477d372b4a';
 let tts, last = 0; const styles = {};
