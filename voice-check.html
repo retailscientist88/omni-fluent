@@ -14,7 +14,7 @@ const net = new Set(), worker = (cut) => { const w = new Worker(URL.createObject
   return {ask: o => new Promise((ok, no) => { calls.set(++n, {ok, no, a: []}); w.postMessage({id: n, ...o}); }), end: () => w.terminate()}; };
 if (q.has('wipe')) for (const k of await caches.keys()) if (!k.startsWith('omni-shell')) await caches.delete(k);
 let asr; if (!q.has('noasr')) { now('loading the listener'); const t = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js'); asr = await t.pipeline('automatic-speech-recognition', 'onnx-community/whisper-' + (q.get('w') || 'base'), {device: 'wasm', dtype: 'q8'}); }
-const A = full ? worker(false) : null; if (full) { now('installing large'); await A.ask({type: 'install'}); A.end(); } const B0 = full ? worker(true) : null;
+const A = full ? worker(false) : null; if (full) { now('installing large'); await A.ask({type: 'install'}).catch(e => { now('INSTALL FAILED ' + (e.stack || e)); throw e; }); A.end(); } const B0 = full ? worker(true) : null;
 for (const k of list) { const lang = k.replace('zhm', 'zh').replace(/\d/, ''), li = document.createElement('li'); document.querySelector('#out').append(li); let line = k + ' | ';
   try { now('getting ' + k); if (!full) { const a = worker(false); await a.ask({type: 'install', lang}); a.end(); }
     now('speaking ' + k); const t0 = performance.now(), b = B0 || worker(true), parts = await b.ask({type: 'speak', lang, text: T[k], g: k === 'zhm' || q.has('m') ? 'm' : 'f'}); if (!B0) b.end();
