@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two-way voice translator</title>
+<meta name="description" content="Tap, speak, and hear it in another language.">
+<meta name="theme-color" content="#2b0b3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
+<style>
+:root{--sun:#ffcf33;--ink:#2b0b3d;--plum:#3d1257;--pale:#fff3cf;--hot:#ff5a4e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--plum);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif;display:flex;flex-direction:column}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;background:none;border-radius:22px;padding:0 14px;font-weight:500}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 6px 0 16px;background:var(--ink);color:var(--pale);flex:none}
+h1{font-size:16px;font-weight:700;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{font-size:14px;padding:0 7px;white-space:nowrap}
+#face[aria-pressed=true]{background:var(--sun);color:var(--ink);min-height:32px}
+</style>
+<header>
+  <h1>Translator</h1>
+  <button id="face" aria-pressed="false">Face to face</button>
+  <button id="hist">History</button>
+  <button id="set">Settings</button>
+</header>
+
+<style>
+main{flex:1;display:flex;flex-direction:column;position:relative;min-height:520px}
+.side{flex:1 1 0;display:flex;flex-direction:column;padding:16px max(16px,4vw);gap:8px}
+#b{background:var(--plum);color:var(--pale)}
+#a{background:var(--sun)}
+.side select{appearance:none;background:none;border:0;border-bottom:2px solid;min-height:44px;font-weight:700;font-size:18px;width:100%;text-overflow:ellipsis;padding:0 4px;border-radius:0;cursor:pointer}
+.pick{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.side .v{font-size:15px;font-weight:500}
+.side option{color:#2b0b3d;background:#fff}
+.side textarea{flex:1;min-height:64px;width:100%;resize:none;border:0;background:none;font-size:clamp(22px,5.4vw,36px);line-height:1.3;font-weight:500;padding:8px 4px;outline-offset:0}
+.side textarea::placeholder{color:inherit;opacity:.72}
+.bar{display:flex;align-items:center;gap:10px}
+.say{flex:1;margin:0;font-size:14px;line-height:1.35}
+.mic{width:76px;height:76px;border-radius:50%;padding:0;display:grid;place-items:center;flex:none}
+#a .mic{background:var(--ink);color:var(--sun)}
+#b .mic{background:var(--sun);color:var(--ink)}
+.on .mic{background:var(--hot)!important;color:#fff!important;animation:p 1.3s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #ff5a4ecc}100%{box-shadow:0 0 0 24px #ff5a4e00}}
+.play,.go{border:2px solid}
+.go{background:var(--hot);color:#2b0b3d;border-color:var(--hot);font-weight:700}
+#swap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--hot);color:#2b0b3d;width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center;z-index:2}
+#b{padding-bottom:30px}#a{padding-top:30px}
+.face #b{transform:rotate(180deg);padding:30px max(16px,4vw) 16px}
+@media(min-width:760px){
+ main{flex-direction:row-reverse}
+ #a,#b,.face #b{padding:28px 44px;transform:none}
+ #face{display:none}
+}
+</style>
+<main id="main">
+  <section class="side" id="b" aria-label="Second speaker">
+    <div class="pick"><select id="langB" aria-label="Second language"></select><select id="voiceB" class="v" aria-label="Second speaker's voice"><option value="auto"></option><option value="f">Woman's voice</option><option value="m">Man's voice</option><option value="again">Check my voice again</option></select></div>
+    <textarea id="textB" dir="auto" enterkeyhint="send" aria-label="Second speaker's words"></textarea>
+    <div class="bar"><p class="say" role="status"></p>
+      <button class="go" hidden>Translate</button><button class="play" hidden>Play</button>
+      <button class="mic" aria-label="Speak in the second language"></button></div>
+  </section>
+  <button id="swap" aria-label="Swap languages"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/></svg></button>
+  <section class="side" id="a" aria-label="First speaker">
+    <div class="pick"><select id="langA" aria-label="First language"></select><select id="voiceA" class="v" aria-label="First speaker's voice"><option value="auto"></option><option value="f">Woman's voice</option><option value="m">Man's voice</option><option value="again">Check my voice again</option></select></div>
+    <textarea id="textA" dir="auto" enterkeyhint="send" aria-label="First speaker's words"></textarea>
+    <div class="bar"><p class="say" role="status"></p>
+      <button class="go" hidden>Translate</button><button class="play" hidden>Play</button>
+      <button class="mic" aria-label="Speak in the first language"></button></div>
+  </section>
+</main>
+
+<style>
+dialog{border:0;padding:0;width:min(560px,100%);max-width:100%;max-height:85%;margin:auto auto 0;background:var(--pale);color:var(--ink);border-radius:20px 20px 0 0}
+dialog::backdrop{background:#1a0426b3}
+.top{display:flex;align-items:center;position:sticky;top:0;background:var(--pale);padding:10px 8px 10px 20px}
+.top h2{flex:1;margin:0;font-size:20px}
+#list{list-style:none;margin:0;padding:0 20px 24px}
+#list li{border-top:2px solid #2b0b3d22;padding:12px 0;display:flex;gap:12px;align-items:center}
+#list div{flex:1}#list p{margin:0;overflow-wrap:anywhere}#list p+p{font-weight:700;font-size:18px}
+#list button{border:2px solid}
+</style>
+<dialog id="dlg" aria-labelledby="ht">
+  <div class="top"><h2 id="ht">History</h2><button id="clear">Clear</button><button id="close">Close</button></div>
+  <ul id="list"></ul>
+</dialog>
+
+<style>
+#opts label{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 20px;border-top:2px solid #2b0b3d22}
+#opts span{flex:1}#opts small{display:block;font-size:14px}
+#opts input{width:26px;height:26px;accent-color:#2b0b3d}
+#opts select{min-height:44px;border:2px solid;border-radius:22px;padding:0 12px;background:none;font-size:16px}
+</style>
+<dialog id="opts" aria-labelledby="ot">
+  <div class="top"><h2 id="ot">Settings</h2><button id="done">Done</button></div>
+  <label><span>Take turns automatically<small>After a translation is spoken, the other person's mic opens</small></span><input type="checkbox" id="free"></label>
+  <label><span>Translate after a silence of</span><select id="wait"><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select></label>
+</dialog>
+
+<script>
+{
+// code | name | name in the language | "Tap and speak"
+const LANGS = `en-US|English|English|Tap the mic and speak
+ar-AE|Arabic|العربية|اضغط على الميكروفون وتحدث
+hi-IN|Hindi|हिन्दी|माइक दबाएँ और बोलें
+ur-PK|Urdu|اردو|مائیک دبائیں اور بولیں
+ta-IN|Tamil|தமிழ்|மைக்கைத் தட்டிப் பேசவும்
+te-IN|Telugu|తెలుగు|మైక్ నొక్కి మాట్లాడండి
+ml-IN|Malayalam|മലയാളം|മൈക്ക് അമർത്തി സംസാരിക്കൂ
+kn-IN|Kannada|ಕನ್ನಡ|ಮೈಕ್ ಒತ್ತಿ ಮಾತನಾಡಿ
+bn-IN|Bengali|বাংলা|মাইকে চাপ দিয়ে বলুন
+mr-IN|Marathi|मराठी|माइक दाबा आणि बोला
+gu-IN|Gujarati|ગુજરાતી|માઇક દબાવો અને બોલો
+pa-IN|Punjabi|ਪੰਜਾਬੀ|ਮਾਈਕ ਦਬਾਓ ਅਤੇ ਬੋਲੋ
+fa-IR|Persian|فارسی|میکروفون را بزنید و صحبت کنید
+tr-TR|Turkish|Türkçe|Mikrofona dokunun ve konuşun
+he-IL|Hebrew|עברית|הקישו על המיקרופון ודברו
+es-ES|Spanish|Español|Toca el micrófono y habla
+fr-FR|French|Français|Touchez le micro et parlez
+de-DE|German|Deutsch|Mikrofon antippen und sprechen
+it-IT|Italian|Italiano|Tocca il microfono e parla
+pt-BR|Portuguese|Português|Toque no microfone e fale
+nl-NL|Dutch|Nederlands|Tik op de microfoon en spreek
+ru-RU|Russian|Русский|Нажмите на микрофон и говорите
+uk-UA|Ukrainian|Українська|Натисніть мікрофон і говоріть
+pl-PL|Polish|Polski|Dotknij mikrofonu i mów
+ro-RO|Romanian|Română|Atinge microfonul și vorbește
+el-GR|Greek|Ελληνικά|Πατήστε το μικρόφωνο και μιλήστε
+sv-SE|Swedish|Svenska|Tryck på mikrofonen och tala
+zh-CN|Chinese (Mandarin)|中文|点击麦克风说话
+ja-JP|Japanese|日本語|マイクをタップして話してください
+ko-KR|Korean|한국어|마이크를 누르고 말하세요
+th-TH|Thai|ไทย|แตะไมค์แล้วพูด
+vi-VN|Vietnamese|Tiếng Việt|Chạm vào micrô và nói
+id-ID|Indonesian|Bahasa Indonesia|Ketuk mikrofon dan bicara
+ms-MY|Malay|Bahasa Melayu|Ketik mikrofon dan bercakap
+fil-PH|Filipino|Filipino|Pindutin ang mikropono at magsalita
+sw-KE|Swahili|Kiswahili|Gusa maikrofoni na uzungumze`.split('\n').map(l => { const [code,name,own,tip] = l.split('|'); return {code,name,own,tip}; });
+const byCode = c => LANGS.find(l => l.code === c) || LANGS[0];
+
+const $ = s => document.querySelector(s);
+const MIC = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const STOP = '<svg width="30" height="30" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>';
+
+const KEY = 'voice-translator-web-1';
+let S = {A:'en-US', B:'ar-AE', face:false, log:[], va:'auto', vb:'auto', free:true, wait:5};
+try { S = {...S, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+const side = {};
+for (const k of ['A','B']) {
+  const el = $('#' + k.toLowerCase());
+  side[k] = {k, el, sel:$('#lang'+k), voice:$('#voice'+k), heardAs:'', text:$('#text'+k), say:el.querySelector('.say'), go:el.querySelector('.go'), play:el.querySelector('.play'), mic:el.querySelector('.mic')};
+  side[k].sel.innerHTML = LANGS.map(l => `<option value="${l.code}">${l.own === l.name ? l.name : l.own + ' – ' + l.name}</option>`).join('');
+  side[k].mic.innerHTML = MIC;
+}
+const other = s => side[s.k === 'A' ? 'B' : 'A'];
+const lang = s => byCode(S[s.k]);
+const note = (s, t='') => { s.say.textContent = t; };
+
+function paint() {
+  for (const s of Object.values(side)) {
+    const l = lang(s);
+    s.sel.value = l.code;
+    s.text.placeholder = l.tip;
+    s.text.lang = l.code;
+    s.voice.value = S['v' + s.k.toLowerCase()];
+    s.voice.options[0].textContent = s.heardAs ? (s.heardAs === 'm' ? 'Auto: man' : 'Auto: woman') : 'Match my voice';
+  }
+  $('#free').checked = S.free; $('#wait').value = S.wait;
+  $('#main').classList.toggle('face', S.face);
+  $('#face').setAttribute('aria-pressed', S.face);
+}
+
+// ---- Man's or woman's voice ----
+// Pitch is an estimate: most men speak below about 165 Hz and most women above it. The menu always overrides it.
+const SPLIT = 165;
+const PHONE = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const choice = s => S['v' + s.k.toLowerCase()];
+const voiceOf = s => choice(s) === 'auto' ? s.heardAs : choice(s);
+function pitchOf(x, rate) { // autocorrelation; 0 when the sound is not a clear voice
+  let e = 0; for (const v of x) e += v * v;
+  if (Math.sqrt(e / x.length) < .008) return 0;
+  const lo = Math.floor(rate / 340), hi = Math.ceil(rate / 70), n = x.length - hi, c = [];
+  let best = 0;
+  for (let l = lo; l <= hi; l++) {
+    let a = 0, p = 0, q = 0;
+    for (let i = 0; i < n; i += 2) { a += x[i] * x[i+l]; p += x[i] * x[i]; q += x[i+l] * x[i+l]; }
+    c[l] = a / (Math.sqrt(p * q) || 1);
+    if (c[l] > best) best = c[l];
+  }
+  if (best < .6) return 0;
+  for (let l = lo + 1; l < hi; l++) if (c[l] > best * .9 && c[l] >= c[l-1] && c[l] >= c[l+1]) return rate / l;
+  return 0;
+}
+function voiceMeter() { // listens to pitch only; nothing is recorded or sent
+  const found = []; let stream, ctx, tick, off = false;
+  const ready = (async () => {
+    stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    if (off) return stream.getTracks().forEach(t => t.stop());
+    ctx = new AudioContext(); await ctx.resume();
+    const an = ctx.createAnalyser(); an.fftSize = 4096;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    tick = setInterval(() => { an.getFloatTimeDomainData(buf); const p = pitchOf(buf, ctx.sampleRate); if (p) found.push(p); }, 70);
+  })();
+  return {ready, found, stop() {
+    off = true; clearInterval(tick);
+    stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {});
+    if (found.length < 8) return '';
+    const mid = found.sort((a, b) => a - b)[found.length >> 1];
+    return mid < SPLIT ? 'm' : 'f';
+  }};
+}
+let check = null;
+async function checkVoice(s) { // phones cannot share the mic with speech recognition, so they check once first
+  const me = check = {s};
+  s.el.classList.add('on');
+  note(s, 'First, say anything so I can match your voice…');
+  const m = voiceMeter();
+  try {
+    await m.ready;
+    for (let i = 0; i < 60 && check === me && m.found.length < 25; i++) await new Promise(ok => setTimeout(ok, 100));
+  } catch {}
+  const g = m.stop();
+  s.el.classList.remove('on');
+  if (check !== me) return false;
+  check = null;
+  if (g) s.heardAs = g;
+  s.checked = true;
+  paint();
+  await new Promise(ok => setTimeout(ok, 350)); // let the phone release the mic
+  return true;
+}
+const WOMEN = /\b(female|woman|samantha|karen|moira|tessa|zira|jenny|aria|sonia|hazel|susan|hoda|salma|zariyah|fatima|laila|heera|swara|kalpana|neerja|lekha|uzma|amelie|hortense|denise|julie|anna|hedda|katja|helena|laura|elvira|m[oó]nica|paulina|alice|elsa|luciana|francisca|milena|irina|svetlana|kyoko|nanami|haruka|yuna|heami|sunhi|tingting|huihui|xiaoxiao|yelda|emel|zosia|paulina|carmit)\b/i;
+const MEN = /\b(male|man|daniel|alex|fred|david|mark|guy|ryan|george|james|maged|naayf|hamed|hamdan|shakir|rishi|ravi|madhur|hemant|prabhat|asad|thomas|paul|henri|stefan|conrad|pablo|alvaro|jorge|raul|cosimo|luca|diego|antonio|yuri|pavel|dmitry|ichiro|keita|otoya|injoon|kangkang|yunxi|yunyang|tolga|ahmet|xander|maarten)\b/i;
+const kind = v => WOMEN.test(v.name) ? 'f' : MEN.test(v.name) ? 'm' : '';
+
+// ---- Speaking aloud ----
+const synth = window.speechSynthesis;
+synth?.getVoices();
+let speakId = 0;
+function hush() { speakId++; try { synth?.cancel(); } catch {} }
+function unlock() { // phones allow speech only after a tap has started some
+  if (!synth) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch {}
+}
+function deviceSpeak(text, code, g) {
+  return new Promise((ok, no) => {
+    const norm = v => v.lang.replace('_','-').toLowerCase(), want = code.toLowerCase(), base = want.split('-')[0];
+    const all = synth ? synth.getVoices() : [];
+    const fits = all.filter(v => norm(v).split('-')[0] === base || (base === 'fil' && norm(v).startsWith('tl')))
+      .sort((a, b) => (norm(b) === want) - (norm(a) === want));
+    const v = (g && fits.find(v => kind(v) === g)) || fits[0];
+    if (!synth || (!v && all.length)) return no('no voice'); // an empty list can still speak by language
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (v) u.voice = v; u.lang = v ? v.lang : code;
+    if (g && !(v && kind(v) === g)) u.pitch = g === 'm' ? .6 : 1.15; // no matching voice installed: shift the one there is
+    const t = setTimeout(() => { u.onend = u.onerror = null; synth.cancel(); no('silent'); }, 3000);
+    u.onstart = () => clearTimeout(t);
+    u.onend = () => { clearTimeout(t); ok(); };
+    u.onerror = e => { clearTimeout(t); no(e.error); };
+    window._u = u; // keep a reference, or some browsers drop onend
+    synth.speak(u);
+  });
+}
+async function speak(s, text, code, g) {
+  hush();
+  const id = speakId;
+  note(s, 'Speaking…');
+  s.play.textContent = 'Stop';
+  s.speaking = true;
+  let msg = '';
+  try { await deviceSpeak(text, code, g); }
+  catch {
+    if (id === speakId) msg = `Your phone has no ${byCode(code).name} voice yet. Add it in your phone's text-to-speech settings.`;
+  }
+  s.speaking = false;
+  s.play.textContent = 'Play';
+  const ended = id === speakId;
+  if (ended) note(s, msg); else if (s.say.textContent === 'Speaking…') note(s);
+  return ended;
+}
+
+// ---- Translating ----
+// MyMemory: free, no key, 500 bytes per request, 5,000 characters a day per connection.
+// To use another service, replace translatePart.
+const apiCode = c => c === 'zh-CN' || c === 'pt-BR' ? c : c.startsWith('fil') ? 'tl' : c.split('-')[0];
+const bytes = t => new TextEncoder().encode(t).length;
+function parts(text) {
+  const out = []; let cur = '';
+  const add = (p, sep) => { if (cur && bytes(cur + sep + p) > 450) { out.push(cur); cur = p; } else cur += (cur ? sep : '') + p; };
+  for (const p of text.match(/[^.!?。！？؟।]+[.!?。！？؟।]*\s*/g) || [text]) {
+    if (bytes(p) <= 450) add(p.trim(), ' ');
+    else if (/\s/.test(p.trim())) p.trim().split(/\s+/).forEach(w => add(w, ' '));
+    else [...p].forEach(c => add(c, ''));
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+async function translatePart(q, from, to, signal) {
+  const u = 'https://api.mymemory.translated.net/get?' + new URLSearchParams({q, langpair: apiCode(from) + '|' + apiCode(to)});
+  const res = await fetch(u, {signal});
+  if (res.status === 429) throw Error('limit');
+  const d = await res.json();
+  const t = d.responseData?.translatedText || '';
+  if (/MYMEMORY WARNING/i.test(t) || +d.responseStatus === 429) throw Error('limit');
+  if (+d.responseStatus !== 200 || !t) throw Error('failed');
+  // Anything short of an exact match in its memory: prefer the machine translation
+  const mt = d.responseData.match < 1 && d.matches?.find?.(m => /^MT/.test(m['created-by'] || ''))?.translation;
+  return new DOMParser().parseFromString(mt || t, 'text/html').body.textContent.trim();
+}
+async function fetchTranslation(text, from, to, signal) {
+  return (await Promise.all(parts(text).map(p => translatePart(p, from, to, signal)))).join(' ');
+}
+let job = null, byMic = null; // byMic: the translation that came from speech, not typing
+async function translate(s) {
+  const text = s.text.value.trim();
+  if (!text) return;
+  const o = other(s), from = lang(s), to = lang(o);
+  job?.abort();
+  const me = job = new AbortController();
+  hush(); unlock();
+  s.go.hidden = true; s.play.hidden = true; o.go.hidden = true; o.play.hidden = true;
+  note(s); note(o, 'Translating…'); o.text.value = '';
+  try {
+    const out = await fetchTranslation(text, from.code, to.code, me.signal);
+    if (job !== me) return;
+    o.text.value = out;
+    o.play.hidden = false;
+    const g = voiceOf(s);
+    o.says = g;
+    S.log.push({f:from.code, t:to.code, s:text, d:out, g});
+    S.log = S.log.slice(-100);
+    save();
+    speak(o, out, to.code, g).then(async ended => {
+      if (!ended || !S.free || byMic !== me) return;
+      await new Promise(ok => setTimeout(ok, 400)); // so the mic does not hear the tail of the translation
+      if (job === me && !live && !check && !document.hidden && !document.querySelector('dialog[open]')) listen(o);
+    });
+  } catch (e) {
+    if (job !== me) return;
+    note(o);
+    s.go.hidden = false;
+    note(s, e?.message === 'limit' ? 'The free daily translation limit is used up. Try again tomorrow.'
+      : !navigator.onLine ? 'You are offline. Connect to the internet, then tap Translate.'
+      : 'The translation did not come through. Tap Translate to try again.');
+  }
+}
+
+// ---- Listening ----
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const ANDROID = /Android/i.test(navigator.userAgent); // its continuous mode repeats words, so it restarts instead
+let live = null, srBlocked = !SR;
+function mark(s, on) {
+  s.el.classList.toggle('on', on);
+  s.mic.innerHTML = on ? STOP : MIC;
+}
+function begin(s, kind, stop) {
+  live = {s, kind, stop, done:'', guess:'', heard:Date.now(), show(g) { this.heard = Date.now(); this.guess = g; s.text.value = (this.done + ' ' + g).trim(); }};
+  s.text.value = ''; s.go.hidden = true; s.play.hidden = true;
+  mark(s, true);
+  note(s, 'Listening…');
+  const l = live;
+  l.tick = setInterval(() => {
+    if (live !== l) return clearInterval(l.tick);
+    const left = S.wait * 1000 - (Date.now() - l.heard);
+    if (left <= 0) { clearInterval(l.tick); return l.stop(); }
+    const t = left <= S.wait * 600 && s.text.value.trim() ? `Translating in ${Math.ceil(left / 1000)}…` : 'Listening…';
+    if (s.say.textContent !== t) note(s, t);
+  }, 200);
+  return l;
+}
+function finish(msg) {
+  const l = live; if (!l) return;
+  live = null;
+  clearInterval(l.tick);
+  mark(l.s, false);
+  const g = l.meter?.stop();
+  if (g) { l.s.heardAs = g; paint(); }
+  if (l.s.text.value.trim()) { note(l.s); translate(l.s); byMic = job; }
+  else note(l.s, msg ?? 'I did not hear anything. Tap the mic and try again.');
+}
+function keyboard(s) {
+  note(s, srBlocked ? 'This browser cannot listen. Open this page in Chrome, or type here.' : 'The mic is blocked. Tap the icon beside the web address, allow Microphone, then try again.');
+}
+async function listen(s) {
+  if (check) { const same = check.s === s; check = null; note(s); if (same) return; }
+  if (live) { const same = live.s === s; live.stop(); if (same) return; finish(''); }
+  job?.abort(); job = null;
+  hush(); unlock();
+  note(other(s));
+  if (!srBlocked && PHONE && choice(s) === 'auto' && !s.checked && navigator.mediaDevices && !(await checkVoice(s))) return;
+  if (!srBlocked) {
+    const r = new SR();
+    r.lang = lang(s).code; r.interimResults = true; r.continuous = !ANDROID;
+    const meter = !PHONE && choice(s) === 'auto' && navigator.mediaDevices ? voiceMeter() : null;
+    meter?.ready.catch(() => {});
+    let err = '', base = '', ending = false;
+    const l = begin(s, 'sr', () => {
+      ending = true;
+      try { r.stop(); } catch {}
+      setTimeout(() => { if (live === l) finish(); }, 1500); // in case the browser never reports the end
+    });
+    l.meter = meter;
+    r.onstart = r.onspeechstart = () => { l.heard = Date.now(); };
+    r.onresult = e => {
+      if (live !== l) return;
+      let t = '', g = '';
+      for (const x of e.results) x.isFinal ? t += x[0].transcript : g += x[0].transcript;
+      l.done = (base + ' ' + t).trim(); l.show(g);
+    };
+    r.onerror = e => { err = e.error; };
+    r.onend = () => {
+      if (live !== l) return;
+      if (/not-allowed|service-not-allowed/.test(err)) {
+        finish('');
+        return keyboard(s);
+      }
+      // Browsers often stop at the first short pause: carry on until the silence is long enough
+      if (!ending && (!err || err === 'no-speech') && Date.now() - l.heard < S.wait * 1000) {
+        const heard = l.heard;
+        base = l.done = s.text.value.trim(); l.guess = ''; err = '';
+        r.onstart = () => { l.heard = heard; };
+        try { r.start(); return; } catch {}
+      }
+      finish(err === 'audio-capture' ? 'No microphone was found.'
+        : err === 'network' ? 'Speech recognition could not connect. Check your internet.'
+        : err === 'language-not-supported' ? `This browser cannot listen to ${lang(s).name}. You can type instead.` : undefined);
+    };
+    try { r.start(); } catch { srBlocked = true; finish(''); keyboard(s); }
+    return;
+  }
+  keyboard(s);
+}
+
+// ---- Controls ----
+for (const s of Object.values(side)) {
+  s.mic.onclick = () => listen(s);
+  s.go.onclick = () => translate(s);
+  s.play.onclick = () => s.speaking ? hush() : speak(s, s.text.value, lang(s).code, s.says);
+  s.text.oninput = () => { s.go.hidden = !s.text.value.trim(); s.play.hidden = true; };
+  s.text.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); s.text.blur(); translate(s); } };
+  s.voice.onchange = () => {
+    const again = s.voice.value === 'again';
+    S['v' + s.k.toLowerCase()] = again ? 'auto' : s.voice.value;
+    if (again) { s.heardAs = ''; s.checked = false; note(s, 'Tap the mic and speak to match your voice.'); }
+    save(); paint();
+  };
+  s.sel.onchange = () => {
+    const was = S[s.k], o = other(s);
+    if (s.sel.value === S[o.k]) { S[o.k] = was; }
+    S[s.k] = s.sel.value;
+    reset();
+  };
+}
+function reset() {
+  check = null;
+  if (live) { const l = live; live = null; mark(l.s, false); l.meter?.stop(); l.stop(); }
+  job?.abort(); job = null; hush();
+  for (const s of Object.values(side)) { s.text.value = ''; s.go.hidden = s.play.hidden = true; note(s); }
+  save(); paint();
+}
+$('#swap').onclick = () => { [S.A, S.B] = [S.B, S.A]; [S.va, S.vb] = [S.vb, S.va];
+  const {A, B} = side; [A.heardAs, B.heardAs] = [B.heardAs, A.heardAs]; [A.checked, B.checked] = [B.checked, A.checked]; reset(); };
+$('#face').onclick = () => { S.face = !S.face; save(); paint(); };
+
+function showLog() {
+  const ul = $('#list'); ul.textContent = '';
+  if (!S.log.length) { const li = document.createElement('li'); li.textContent = 'Your translations will appear here.'; ul.append(li); }
+  [...S.log].reverse().forEach(h => {
+    const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('button');
+    for (const t of [h.s, h.d]) { const p = document.createElement('p'); p.dir = 'auto'; p.textContent = t; d.append(p); }
+    b.textContent = 'Play'; b.onclick = () => { hush(); deviceSpeak(h.d, h.t, h.g).catch(() => {}); };
+    li.append(d, b); ul.append(li);
+  });
+  $('#clear').hidden = !S.log.length;
+}
+$('#hist').onclick = () => { showLog(); $('#dlg').showModal(); };
+$('#set').onclick = () => $('#opts').showModal();
+$('#done').onclick = () => $('#opts').close();
+$('#free').onchange = e => { S.free = e.target.checked; save(); };
+$('#wait').onchange = e => { S.wait = +e.target.value; save(); };
+$('#close').onclick = () => $('#dlg').close();
+$('#clear').onclick = () => { S.log = []; save(); showLog(); };
+
+paint();
+}
+</script>
+</body>
+</html>
