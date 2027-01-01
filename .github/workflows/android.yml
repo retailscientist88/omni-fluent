@@ -32,6 +32,6 @@ jobs:
       - if: github.event_name != 'schedule'
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          mv android/app/build/outputs/apk/release/app-release.apk voya.apk
-          cp voya.apk omni-fluent.apk # earlier links still work
-          gh release create "v1.${{ github.run_number }}" voya.apk omni-fluent.apk --latest --title "Voya 1.${{ github.run_number }}" --notes "Android app. Open voya.apk on the phone to install it."
+          mv android/app/build/outputs/apk/release/app-release.apk geolingo.apk
+          cp geolingo.apk voya.apk; cp geolingo.apk omni-fluent.apk # earlier links still work
+          gh release create "v1.${{ github.run_number }}" geolingo.apk voya.apk omni-fluent.apk --latest --title "Geolingo 1.${{ github.run_number }}" --notes "Android app. Open geolingo.apk on the phone to install it."
