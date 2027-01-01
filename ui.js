@@ -1,5 +1,5 @@
 // The account, the screens, and talking with other phones. app.js does the listening, translating and speaking.
-const APP = 'Omni Fluent'; // the name people see: change it here, in index.html, manifest.webmanifest and android/app/src/main/res/values/strings.xml
+const APP = 'Voya'; // the name people see: change it here, in index.html, manifest.webmanifest and android/app/src/main/res/values/strings.xml
 const SB = 'https://ofwwrrzsrsmvvxeghlnz.supabase.co', SBKEY = 'sb_publishable_QmDhTjyJ2ThXS9Zs4DURJg_7Dx4bbEn'; // made to be public: the database rules protect the data
 const HOMEPAGE = 'https://retailscientist88.github.io/omni-fluent/';
 document.title = APP; document.querySelectorAll('.brand').forEach(e => { e.textContent = APP; });

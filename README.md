@@ -1,4 +1,4 @@
-# omni-fluent
+# Voya
 Voice translator
 
 Voice translator for Android, with a web version. Create an account, save your mother tongue and voice, then talk:
@@ -7,7 +7,7 @@ Voice translator for Android, with a web version. Create an account, save your m
 - **Online:** connect to another account by its ID.
 - **Nearby:** phone to phone over Bluetooth, without internet (Android app only).
 
-Android app: https://github.com/retailscientist88/omni-fluent/releases/latest/download/omni-fluent.apk
+Android app: https://github.com/retailscientist88/omni-fluent/releases/latest/download/voya.apk
 
 Web version: https://retailscientist88.github.io/omni-fluent/ (Chrome recommended).
 

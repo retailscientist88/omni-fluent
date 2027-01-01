@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   @Override protected void onCreate(Bundle saved) {
     super.onCreate(saved);
     FrameLayout root = new FrameLayout(this);
-    root.setBackgroundColor(Color.parseColor("#0F0A16"));
+    root.setBackgroundColor(Color.parseColor("#F8FAFC"));
     web = new WebView(this);
     web.setBackgroundColor(Color.TRANSPARENT);
     root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     try {
       if (p.contains("..")) throw new FileNotFoundException();
       InputStream in = getAssets().open("www" + p);
-      String type = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".wasm") ? "application/wasm" : p.endsWith(".png") ? "image/png" : "application/octet-stream";
+      String type = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".wasm") ? "application/wasm" : p.endsWith(".svg") ? "image/svg+xml" : p.endsWith(".png") ? "image/png" : "application/octet-stream";
       return new WebResourceResponse(type, type.startsWith("text") ? "utf-8" : null, 200, "OK", h, in);
     } catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", h, new ByteArrayInputStream(new byte[0])); }
   }
@@ -311,6 +311,12 @@ public class MainActivity extends Activity {
     }
     @JavascriptInterface public void openUrl(String u) { main.post(() -> openOutside(Uri.parse(u))); }
     @JavascriptInterface public void share(String t) { main.post(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null))); }
+    @JavascriptInterface public String clipboard() { // only when the person taps Paste
+      android.content.ClipboardManager c = getSystemService(android.content.ClipboardManager.class);
+      android.content.ClipData d = c == null ? null : c.getPrimaryClip();
+      CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).getText();
+      return t == null ? "" : t.toString();
+    }
     @JavascriptInterface public void leave() { main.post(() -> moveTaskToBack(true)); }
     @JavascriptInterface public void nearStart(String name) { main.post(() -> MainActivity.this.nearStart(name)); }
     @JavascriptInterface public void nearStop() { main.post(MainActivity.this::nearStop); }

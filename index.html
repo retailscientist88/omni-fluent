@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Omni Fluent</title>
+<title>Voya</title>
 <meta name="description" content="Speak your language and be heard in another: on one phone, online, or with a phone nearby.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#0f0a16">
+<meta name="theme-color" content="#f8fafc">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -85,7 +85,7 @@
   <div class="body center">
     <div class="radar" aria-hidden="true"><i></i><i></i><i></i></div>
     <p id="nearNote" class="lead" role="status"></p>
-    <a class="main" id="getApp" href="https://github.com/retailscientist88/omni-fluent/releases/latest/download/omni-fluent.apk" hidden>Download the Android app</a>
+    <a class="main" id="getApp" href="https://github.com/retailscientist88/omni-fluent/releases/latest/download/voya.apk" hidden>Download the Android app</a>
     <ul class="people" id="nearList"></ul>
   </div>
 </section>
@@ -126,8 +126,12 @@
   <div class="smart card">
     <h3>Smart mode</h3>
     <p>Google's Gemini listens to your recording, so it hears tone and questions, and speaks with natural voices. Offline, the app's own translator takes over.</p>
-    <p>Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and paste it here. It stays on this phone.</p>
-    <p class="keyrow"><input id="key" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Paste your key"><button id="keySave">Save</button><button id="keyDrop" hidden>Remove</button></p>
+    <ol id="keySteps">
+      <li><span>Sign in to Google and tap the copy icon beside your key. New to it? Google makes the first key for you.</span><a class="main" id="keyOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key</a></li>
+      <li><span>Come back here.</span><button class="wide" id="keyPaste">Paste my key</button></li>
+    </ol>
+    <p id="keyHand" hidden><input id="key" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Paste here"></p>
+    <button id="keyDrop" hidden>Remove key</button>
     <p id="keyNote" class="msg" role="status"></p>
     <p><small>Your recordings go to Google. On a free key, Google may use them to improve its products and people may review them, so avoid private matters.</small></p>
   </div>

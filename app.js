@@ -581,7 +581,8 @@ const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 let aiKey = ''; try { aiKey = localStorage.getItem(KEYNAME) || ''; } catch {}
 let thinking = 'minimal', plainNext = false; // plainNext: after a failure, the next tap uses the phone's own listening
 const online = () => S.how !== 'offline' && navigator.onLine;
-const smart = () => online() && !!aiKey;
+let aiRest = 0; // after Google refuses, leave it alone for five minutes
+const smart = () => online() && !!aiKey && Date.now() > aiRest;
 async function gemini(parts, signal) {
   let fail = 'no answer';
   for (const model of MODELS) for (let tries = 0; tries < 3; tries++) {
@@ -629,45 +630,70 @@ function toWav(chunks, rate) { // 16-bit mono, as base64
   for (let i = 0; i < b.length; i += 32768) out += String.fromCharCode(...b.subarray(i, i + 32768));
   return btoa(out);
 }
+let recorderBad = false; // this phone never delivered sound to the recorder, so its own listening is used
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('slow')), ms))]);
 async function record(s) {
-  let stream;
+  let stream, ctx, watch;
   const l = begin(s, 'ai', () => { l.wav ||= close(); finish(); });
-  const chunks = []; let ctx, lastVoice = 0, floor = .01;
+  l.opening = true; // the silence countdown waits for the mic
+  const chunks = [], recent = []; let size = 2048, lastVoice = 0, peak = 0, sound = false;
+  const shut = () => { clearTimeout(watch); stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}); s.mic.style.removeProperty('--lvl'); };
   const close = () => {
-    stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {});
-    if (!l.spoke) return '';
-    const keep = chunks.slice(0, lastVoice + 6); // drop the silence at the end
+    const rate = ctx?.sampleRate; shut();
+    // Not sure anyone spoke? If there was any sound above the room, let Gemini decide.
+    if (!chunks.length || (!l.spoke && peak < Math.max(.0015, Math.min(...recent) * 1.6))) return '';
+    const keep = l.spoke ? chunks.slice(0, lastVoice + 6) : chunks; // drop the silence at the end
+    const all = new Float32Array(keep.length * size); keep.forEach((c, i) => all.set(c, i * size));
     if (choice(s) === 'auto') { // the same recording tells a man's voice from a woman's
-      const all = new Float32Array(keep.length * 2048); keep.forEach((c, i) => all.set(c, i * 2048));
-      const p = voicePitch(all, ctx.sampleRate); if (p) { s.heardAs = p < SPLIT ? 'm' : 'f'; hzOf[s.heardAs] = p; paint(); }
+      const p = voicePitch(all, rate); if (p) { s.heardAs = p < SPLIT ? 'm' : 'f'; hzOf[s.heardAs] = p; paint(); }
     }
-    return toWav(keep, ctx.sampleRate);
+    const step = rate / 16000, out = new Float32Array(Math.floor(all.length / step));
+    for (let i = 0; i < out.length; i++) { const a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step)); let t = 0; for (let k = a; k < b; k++) t += all[k]; out[i] = t / (b - a); }
+    let top = 0; for (const x of out) top = Math.max(top, Math.abs(x));
+    const gain = top ? Math.min(12, Math.max(1, .7 / top)) : 1; // lift a quiet voice
+    if (gain > 1) for (let i = 0; i < out.length; i++) out[i] *= gain;
+    return toWav([out], 16000);
   };
-  l.drop = () => { stream?.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}); };
+  l.drop = shut;
+  const useBackup = () => { // never leave someone talking to a mic that hears nothing
+    shut(); if (live !== l) return;
+    finish(''); plainNext = true; listen(s);
+  };
   try {
-    stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
-    if (live !== l) return l.drop();
-    ctx = new AudioContext({sampleRate: 16000}); await ctx.resume();
-    const code = URL.createObjectURL(new Blob([`registerProcessor('tap', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(2048); this.n = 0; } process(i) { const x = i[0][0]; if (x) for (const v of x) { this.b[this.n++] = v; if (this.n === 2048) { this.port.postMessage(this.b.slice()); this.n = 0; } } return true; } })`], {type: 'text/javascript'}));
-    await ctx.audioWorklet.addModule(code); URL.revokeObjectURL(code);
-    if (live !== l) return l.drop();
+    stream = await within(navigator.mediaDevices.getUserMedia({audio: true}), 60000);
+    if (live !== l) return shut();
+    ctx = new AudioContext(); await within(ctx.resume(), 2500);
+    size = Math.round(ctx.sampleRate * .128);
+    const code = URL.createObjectURL(new Blob([`registerProcessor('tap', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(${size}); this.n = 0; } process(i) { const x = i[0][0]; if (x) for (const v of x) { this.b[this.n++] = v; if (this.n === ${size}) { this.port.postMessage(this.b.slice()); this.n = 0; } } return true; } })`], {type: 'text/javascript'}));
+    await within(ctx.audioWorklet.addModule(code), 2500); URL.revokeObjectURL(code);
+    if (live !== l) return shut();
     const tap = new AudioWorkletNode(ctx, 'tap');
-    l.heard = Date.now();
     tap.port.onmessage = ({data}) => {
       if (live !== l) return;
+      if (l.opening) { l.opening = false; l.heard = Date.now(); }
       chunks.push(data);
       let e = 0; for (const x of data) e += x * x; e = Math.sqrt(e / data.length);
-      const talking = e > Math.max(.008, floor * 2.5);
-      if (!talking) floor = floor * .95 + e * .05;
+      if (e > 0) sound = true;
+      recent.push(e); if (recent.length > 24) recent.shift(); // three seconds
+      peak = Math.max(peak, e);
+      const talking = e > Math.max(.003, Math.min(.04, Math.min(...recent) * 2.5)); // louder than the quietest recent moment
+      s.mic.style.setProperty('--lvl', Math.min(1, Math.sqrt(e) * 2.5).toFixed(2));
       if (talking) { l.heard = Date.now(); l.loud = (l.loud || 0) + 1; lastVoice = chunks.length; if (l.loud > 2) l.spoke = true; }
-      else if (!l.spoke) { l.loud = 0; if (chunks.length > 8) { chunks.shift(); lastVoice = 0; } }
+      else if (!l.spoke) { l.loud = 0; if (chunks.length > 80) { chunks.shift(); lastVoice = 0; } }
       if (chunks.length > 470) l.stop(); // one minute
     };
-    ctx.createMediaStreamSource(stream).connect(tap);
+    const quietOut = ctx.createGain(); quietOut.gain.value = 0; // some phones run the recorder only when it leads to the speaker
+    ctx.createMediaStreamSource(stream).connect(tap).connect(quietOut).connect(ctx.destination);
+    watch = setTimeout(() => {
+      if (!chunks.length) recorderBad = true;
+      if (!sound) useBackup();
+    }, 1500);
   } catch (e) {
-    l.drop();
+    shut();
     if (live !== l) return;
-    finish(''); keyboard(s);
+    if (/NotAllowed|Security/.test(e?.name)) { finish(''); return keyboard(s); }
+    if (e?.message === 'slow') recorderBad = true;
+    useBackup();
   }
 }
 
@@ -767,7 +793,8 @@ async function translate(s, wav) {
     if (remote && s.text.value.trim()) return sendTurn(s.text.value.trim(), ''); // the other phone translates it
     s.go.hidden = !s.text.value.trim();
     if (wav) plainNext = true;
-    note(s, e?.message === 'key' ? 'Google did not accept your AI key. Check it in Settings.'
+    if (/^(key|limit)$/.test(e?.message) && (wav || e.message === 'key')) aiRest = Date.now() + 300000;
+    note(s, e?.message === 'key' ? 'Google did not accept your key. Add it again in Settings. Until then, tap the mic to use the basic translator.'
       : wav ? `Smart mode did not answer (${e?.message === 'limit' ? 'free limit reached for now' : e?.message}). Tap the mic again to use the backup translator.`
       : e?.message === 'missing' ? 'Download the language first, using the bar above.'
       : e?.message === 'limit' ? 'The free daily translation limit is used up. Try again tomorrow.'
@@ -803,6 +830,7 @@ function begin(s, kind, stop) {
   const l = live;
   l.tick = setInterval(() => {
     if (live !== l) return clearInterval(l.tick);
+    if (l.opening) { l.heard = Date.now(); if (s.say.textContent !== 'Opening the mic…') note(s, 'Opening the mic…'); return; }
     const left = S.wait * 1000 - (Date.now() - l.heard);
     if (left <= 0) { clearInterval(l.tick); return l.stop(); }
     const t = left <= S.wait * 600 && (l.done || l.guess || l.spoke) ? `${remote ? 'Sending' : 'Translating'} in ${Math.ceil(left / 1000)}…` : 'Listening…';
@@ -832,7 +860,7 @@ async function listen(s) {
   hush(); unlock();
   note(other(s));
   const plain = plainNext; plainNext = false;
-  if (smart() && !plain && navigator.mediaDevices && window.AudioWorkletNode) return record(s);
+  if (smart() && !plain && !recorderBad && navigator.mediaDevices && window.AudioWorkletNode) return record(s);
   if (!srBlocked && PHONE && choice(s) === 'auto' && !s.checked && navigator.mediaDevices && !(await checkVoice(s))) return;
   if (!srBlocked) {
     const r = new SR();
@@ -945,20 +973,28 @@ $('#later').onclick = () => {
 };
 $('#how').onchange = e => { S.how = e.target.value; save(); showPack(); };
 function keyState(t) {
-  $('#keyNote').textContent = t || (aiKey ? 'Smart mode has a key on this phone.' : '');
-  $('#keyDrop').hidden = !aiKey;
+  $('#keyNote').textContent = t || (aiKey ? 'Smart mode is on.' : '');
+  $('#keyDrop').hidden = !aiKey; $('#keySteps').hidden = !!aiKey; if (aiKey) $('#keyHand').hidden = true;
 }
-$('#keySave').onclick = async () => {
-  const k = $('#key').value.trim(); if (!k) return keyState('Paste your key in the box first.');
-  keyState('Checking…');
+async function useKey(raw) {
+  const k = (String(raw).match(/[\w.\-]{30,}/) || [''])[0]; // ignore spaces or words copied along with it
+  if (!k) return keyState('That does not look like a key. In Google, tap the copy icon beside your key, then come back and tap Paste.');
+  keyState('Checking with Google…');
   try {
     const res = await fetch(GEMINI + '?pageSize=1', {headers: {'x-goog-api-key': k}});
     if (!res.ok) return keyState(res.status === 429 ? 'Google is busy. Try again in a minute.' : 'Google did not accept this key. Copy the whole key and try again.');
   } catch { return keyState('Could not reach Google. Check your internet.'); }
-  aiKey = k; try { localStorage.setItem(KEYNAME, k); } catch {}
-  $('#key').value = ''; S.how = 'auto'; save(); paint(); showPack(); keyState('Done. Smart mode is on.');
+  aiKey = k; aiRest = 0; try { localStorage.setItem(KEYNAME, k); } catch {}
+  $('#key').value = ''; S.how = 'auto'; save(); paint(); showPack(); keyState();
+}
+$('#keyPaste').onclick = async () => {
+  let t = '';
+  try { t = NATIVE?.clipboard ? NATIVE.clipboard() : await navigator.clipboard.readText(); }
+  catch { $('#keyHand').hidden = false; $('#key').focus(); return keyState('Your browser blocked pasting. Press and hold in the box, then tap Paste.'); }
+  useKey(t);
 };
-$('#keyDrop').onclick = () => { aiKey = ''; try { localStorage.removeItem(KEYNAME); } catch {} paint(); showPack(); keyState('Key removed from this phone.'); };
+$('#key').oninput = e => { if (e.target.value.trim().length >= 30) useKey(e.target.value); };
+$('#keyDrop').onclick = () => { aiKey = ''; try { localStorage.removeItem(KEYNAME); } catch {} paint(); showPack(); aiRest = 0, keyState('Key removed from this phone.'); };
 $('#close').onclick = () => $('#dlg').close();
 $('#clear').onclick = () => { S.log = []; save(); showLog(); };
 
