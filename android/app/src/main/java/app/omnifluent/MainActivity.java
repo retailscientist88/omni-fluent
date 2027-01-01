@@ -287,13 +287,15 @@ public class MainActivity extends Activity {
   private class Bridge {
     @JavascriptInterface public void listen(String lang) { main.post(() -> MainActivity.this.listen(lang)); }
     @JavascriptInterface public void stopListening() { main.post(MainActivity.this::stopListening); }
-    @JavascriptInterface public String voices(String lang) { // the phone's installed voices for a language, same country first
+    @JavascriptInterface public String voices(String lang) { return voiceNames(lang, false); } // the phone's installed voices for a language, same country first
+    @JavascriptInterface public String voicesOnline(String lang) { return voiceNames(lang, true); } // the better ones that need internet
+    private String voiceNames(String lang, boolean web) {
       JSONArray a = new JSONArray();
       if (!ttsReady) return a.toString();
       try {
         Locale want = Locale.forLanguageTag(lang);
         List<Voice> l = new ArrayList<>(); Set<Voice> all = tts.getVoices();
-        for (Voice v : all == null ? new HashSet<Voice>() : all) if (iso(v.getLocale()).equals(iso(want)) && !v.isNetworkConnectionRequired() && !(v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) l.add(v);
+        for (Voice v : all == null ? new HashSet<Voice>() : all) if (iso(v.getLocale()).equals(iso(want)) && v.isNetworkConnectionRequired() == web && !(v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) l.add(v);
         l.sort((x, y) -> { int c = Boolean.compare(!x.getLocale().getCountry().equals(want.getCountry()), !y.getLocale().getCountry().equals(want.getCountry())); return c != 0 ? c : x.getName().compareTo(y.getName()); });
         for (Voice v : l) a.put(v.getName());
       } catch (RuntimeException ignored) { } // some phone voice engines misbehave here

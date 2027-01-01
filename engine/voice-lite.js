@@ -29,7 +29,7 @@ const VOICES = { // repository, fixed revision, model file
   es: [X('spa'), '03f05a694412894ff930e9418fa05f52d66d6ad3', Q], fr: [X('fra'), 'c7aa283bf5b599d3c804e4accab07f6394a2b4ae', Q],
   de: [X('deu'), 'b95ad64a0715453237dc47ed873235a0024b4275', Q], pt: [X('por'), '0b60fe3ec9126a6b6158afac517198d756e55b87', Q],
   ru: [X('rus'), '4eae20fc9e3442ec4ad1254d7f703a8cbbbab692', Q], vi: [X('vie'), '7f40ca63bb6072ac57026210f2fea55242511214', Q],
-  kn: ['onnx-community/mms-tts-kan-ONNX', 'cac3976902fe64861618432d00337d19e8c2ec61', Q],
+  kn: [B('kan'), '35090a98f5c99ef6a6736c5666fdc056a11d080f', Q],
   he: [W, W1, 'heb/model.onnx', 'heb/tokens.txt'], ca: [W, W1, 'cat/model.onnx', 'cat/tokens.txt'],
   is: ['starsimpson/mms-tts-isl', 'b0af3ed969f385f46679e026fe7caa853e81e0d2', 'onnx/model.onnx'], eu: ['starsimpson/mms-tts-eus', '3ed75382daa15c0578ef61ab1dcc7bea45b88a31', 'onnx/model.onnx'],
   ms: [B('zlm'), '1838122d4d993f72ae5e3783157a073c0b42900f', Q], fil: [B('tgl'), '2ae826830901841c31f3738b2c65281484db9578', Q], sw: [B('swh'), '855ca1d309616d5c8ab1a71dae82274ef9ecb4f7', Q],
@@ -65,7 +65,7 @@ const DIGITS = { // these voices cannot read figures, so 25 is read as two five
   ms: 'kosong satu dua tiga empat lima enam tujuh lapan sembilan', fil: 'sero isa dalawa tatlo apat lima anim pito walo siyam', sw: 'sifuri moja mbili tatu nne tano sita saba nane tisa',
   ru: 'ноль один два три четыре пять шесть семь восемь девять', vi: 'không một hai ba bốn năm sáu bảy tám chín'
 };
-const mark = l => new URL('lite/' + l, self.location).href;
+const mark = l => new URL('lite2/' + l, self.location).href;
 const link = (v, f) => `https://huggingface.co/${v[0]}/resolve/${v[1]}/${f}`;
 const SIZE = {[Q]: 38e6, [F]: 114e6};
 const open = new Map();

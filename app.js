@@ -101,7 +101,7 @@ function paint() {
 const SPLIT = 165;
 const PHONE = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const choice = s => S['v' + s.k.toLowerCase()];
-const voiceOf = s => choice(s) === 'auto' ? s.heardAs : choice(s);
+const voiceOf = s => choice(s) !== 'auto' ? choice(s) : s.heardAs || (s.k === 'A' && typeof profile === 'object' && profile?.sex) || '';
 function pitchOf(x, rate) { // autocorrelation; 0 when the sound is not a clear voice
   let e = 0; for (const v of x) e += v * v;
   if (Math.sqrt(e / x.length) < .003) return 0;
@@ -185,7 +185,7 @@ const onThisPhone = code => { // does this language speak without internet?
 };
 const readVoices = async () => {
   try { voices = !!await (await caches.open('omni-voice-1')).match(new URL('engine/voice/ready', location.href).href); } catch {}
-  try { lite = new Set((await (await caches.open('omni-lite-1')).keys()).map(r => r.url).filter(u => u.includes('/engine/lite/')).map(u => u.split('/lite/')[1])); } catch {}
+  try { lite = new Set((await (await caches.open('omni-lite-1')).keys()).map(r => r.url).filter(u => u.includes('/engine/lite2/')).map(u => u.split('/lite2/')[1])); } catch {}
 };
 function voiceAsk(type, args = {}, on = {}, which = 'full') {
   const e = engines[which];
@@ -217,6 +217,35 @@ function voicePitch(x, rate) { // the pitch of a finished recording
   for (let i = 0; i + n < x.length && f.length < 40; i += n) { const p = pitchOf(x.subarray(i, i + n), rate); if (p) f.push(p); }
   return f.length > 2 ? f.sort((a, b) => a - b)[f.length >> 1] : 0;
 }
+// Turns a woman's voice into a man's, or the other way: each short pulse of the voice is stretched a little and placed at the new pitch, so the speed stays the same.
+const aim = g => g === 'm' ? Math.min(140, Math.max(95, hzOf.m || 118)) : Math.min(235, Math.max(185, hzOf.f || 205));
+const misfit = (hz, g) => !!g && hz > 0 && (g === 'm' ? hz > 150 : hz < 170);
+function recast(x, rate, own, g) {
+  const ratio = Math.min(1.9, Math.max(.5, aim(g) / own)), tone = g === 'm' ? .86 : 1.16, hop = Math.round(rate / 100), win = Math.round(rate / 28);
+  const track = []; let near = own; // the pitch every hundredth of a second, 0 where there is none
+  for (let i = 0; i + win < x.length; i += hop) { let p = pitchOf(x.subarray(i, i + win), rate); if (p > own * 1.7) p /= 2; if (p && (p < own * .55 || p > own * 1.7)) p = 0; track.push(p); }
+  for (let i = 1; i < track.length - 1; i++) if (!track[i] && track[i-1] && track[i+1]) track[i] = (track[i-1] + track[i+1]) / 2;
+  const at = i => track[Math.min(track.length - 1, Math.max(0, Math.round((i - win / 2) / hop)))] || 0;
+  const marks = []; // one per pulse
+  for (let i = hop; i < x.length - hop;) {
+    const p = at(i); if (p) near = p; const T = Math.round(rate / (p || near));
+    let m = i; if (p) { const a = Math.round(T * .25); for (let k = Math.max(0, i - a); k < Math.min(x.length, i + a); k++) if (x[k] > x[m]) m = k; }
+    if (!marks.length || m > marks[marks.length - 1].m) marks.push({m, T, v: !!p}); i = Math.max(i + 1, m + T);
+  }
+  const y = new Float32Array(x.length); let j = 0;
+  for (let t = hop; t < x.length - hop && marks.length;) {
+    while (j + 1 < marks.length && Math.abs(marks[j+1].m - t) <= Math.abs(marks[j].m - t)) j++;
+    const {m, T, v} = marks[j], scale = v ? tone : 1, half = Math.round(T / scale), at0 = Math.round(t);
+    for (let k = -half; k < half; k++) {
+      const o = at0 + k, q = m + k * scale, a = Math.floor(q); if (o < 0 || o >= y.length || a < 0 || a + 1 >= x.length) continue;
+      y[o] += (x[a] + (x[a+1] - x[a]) * (q - a)) * (.5 + .5 * Math.cos(Math.PI * k / half));
+    }
+    t += v ? T / ratio : T;
+  }
+  let a = 0, b = 0, top = 0; for (let i = 0; i < x.length; i++) { a += x[i] * x[i]; b += y[i] * y[i]; top = Math.max(top, Math.abs(y[i])); }
+  const gain = Math.min(Math.sqrt(a / (b || 1)), .97 / (top || 1)); for (let i = 0; i < y.length; i++) y[i] *= gain;
+  return y;
+}
 // Plays speech from one of the app's engines. Fails with a reason if nothing can be heard.
 async function play(which, text, code, g, onProgress) {
   actx ||= new AudioContext();
@@ -233,13 +262,10 @@ async function play(which, text, code, g, onProgress) {
       if (!(top > .01)) return; // silence does not count
       if (!heard) onProgress?.(null);
       heard = true;
-      if (which === 'lite' && !shift) { // one voice per language: move it towards a man's or a woman's pitch
-        const own = g && voicePitch(data, rate), fits = own && (own < SPLIT) === (g === 'm');
-        shift = !own || fits ? 1 : Math.min(1.1, Math.max(.86, (g === 'm' ? 118 : 205) / own));
-      }
+      if (which === 'lite' && g) { shift ||= voicePitch(data, rate); if (misfit(shift, g)) data = recast(data, rate, shift, g); } // one voice per language: make it a man's or a woman's
       const b = actx.createBuffer(1, data.length, rate); b.copyToChannel(data, 0);
-      const n = actx.createBufferSource(); n.buffer = b; n.playbackRate.value = shift || 1; n.connect(actx.destination);
-      at = Math.max(at, actx.currentTime + .03); n.start(at); at += b.duration / (shift || 1);
+      const n = actx.createBufferSource(); n.buffer = b; n.connect(actx.destination);
+      at = Math.max(at, actx.currentTime + .03); n.start(at); at += b.duration;
       playing.push(n); tail = new Promise(ok => { n.onended = ok; });
     }
   }, which);
@@ -269,20 +295,27 @@ async function playBytes(make, ms, adjust) {
     const buf = await actx.decodeAudioData(await make(ctl.signal));
     clearTimeout(late);
     if (ctl.signal.aborted) return;
-    const n = actx.createBufferSource(); n.buffer = buf; if (adjust) n.playbackRate.value = adjust(buf); n.connect(actx.destination); n.start(); playing.push(n);
+    const n = actx.createBufferSource(); n.buffer = buf; adjust?.(buf); n.connect(actx.destination); n.start(); playing.push(n);
     await new Promise(ok => { n.onended = ok; });
   })();
   job.catch(() => {});
   try { await Promise.race([job, stopped]); } finally { clearTimeout(late); webCut = null; }
 }
+const SPEAKERS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
 const unbase = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer;
 // The voice arrives in small pieces and starts with the first one. It can be asked for early, while the person is still pausing.
 function voiceStream(text, voice) {
   const ctl = new AbortController(), v = {text, voice, q: [], end: false, err: null, wake() {}, stop() { ctl.abort(); }};
   (async () => {
-    const res = await fetch(GEMINI + 'gemini-3.8-flash-lite-tts:streamGenerateContent?alt=sse', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': aiKey},
-      body: JSON.stringify({contents: [{role: 'user', parts: [{text, speech_metadata: {style: 'natural, relaxed, everyday conversation'}}]}], generationConfig: {responseModalities: ['AUDIO'], speechConfig: {voiceConfig: {voice}}}})});
-    if (!res.ok) throw Error('online voice ' + res.status);
+    let res = null, last = 'limit';
+    for (const model of fresh(SPEAKERS)) {
+      const old = model.includes('preview');
+      const r = await fetch(GEMINI + model + ':streamGenerateContent?alt=sse', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': aiKey},
+        body: JSON.stringify({contents: [{role: 'user', parts: [old ? {text} : {text, speech_metadata: {style: 'natural, relaxed, everyday conversation'}}]}], generationConfig: {responseModalities: ['AUDIO'], speechConfig: {voiceConfig: old ? {prebuiltVoiceConfig: {voiceName: voice}} : {voice}}}})});
+      if (r.ok) { res = r; break; }
+      if (r.status === 429) spend(model, await r.json().catch(() => ({}))); else last = 'online voice ' + r.status;
+    }
+    if (!res) throw Error(last);
     const rd = res.body.getReader(), dec = new TextDecoder(); let txt = '', odd = new Uint8Array(0), first = true;
     const take = line => {
       if (!line.startsWith('data:')) return;
@@ -341,27 +374,29 @@ window.onNative = m => {
 };
 const nativeWav = (text, code, voice) => new Promise((ok, no) => { const id = ++nid; nwait.set(id, {ok: m => ok(unbase(m.data)), no}); NATIVE.synth(id, text, code, voice || ''); setTimeout(() => { if (nwait.delete(id)) no(Error('the phone voice took too long')); }, 15000); });
 let nv = {}; try { nv = JSON.parse(localStorage.getItem('omni-phone-voices') || '{}'); } catch {}
-async function phoneVoice(code, g) { // measures the phone's voices once per language, to find a man's and a woman's
-  if (!nv[code]) {
+async function phoneVoice(code, g, web) { // measures the phone's voices once per language, to find a man's and a woman's
+  const key = code + (web ? '*' : '');
+  if (!nv[key]) {
     const found = [];
-    for (const name of JSON.parse(NATIVE.voices(code)).slice(0, 8)) try {
+    for (const name of JSON.parse(web ? NATIVE.voicesOnline(code) : NATIVE.voices(code)).slice(0, 8)) try {
       const b = await actx.decodeAudioData(await nativeWav(byCode(code).tip || '1 2 3', code, name));
       const hz = voicePitch(b.getChannelData(0), b.sampleRate); if (hz) found.push([name, Math.round(hz)]);
+      if (found.some(v => v[1] < SPLIT) && found.some(v => v[1] >= SPLIT)) break; // one of each is enough
     } catch {}
     if (!found.length) return null;
-    nv[code] = found; try { localStorage.setItem('omni-phone-voices', JSON.stringify(nv)); } catch {}
+    nv[key] = found; try { localStorage.setItem('omni-phone-voices', JSON.stringify(nv)); } catch {}
   }
-  if (!g) return nv[code][0];
-  const want = hzOf[g] || (g === 'm' ? 118 : 205), fits = nv[code].filter(v => (v[1] < SPLIT) === (g === 'm'));
-  return (fits.length ? fits : nv[code]).slice().sort((a, b) => Math.abs(a[1] - want) - Math.abs(b[1] - want))[0];
+  if (!g) return nv[key][0];
+  const want = hzOf[g] || (g === 'm' ? 118 : 205), fits = nv[key].filter(v => (v[1] < SPLIT) === (g === 'm'));
+  return (fits.length ? fits : nv[key]).slice().sort((a, b) => Math.abs(a[1] - want) - Math.abs(b[1] - want))[0];
 }
-async function phoneSpeak(text, code, g) {
+async function phoneSpeak(text, code, g, web) {
   if (!actx) actx = new AudioContext();
-  const v = await phoneVoice(code, g); if (!v) throw Error('no voice on this phone');
-  const nudge = !g || (v[1] < SPLIT) === (g === 'm') ? 1 : g === 'm' ? .88 : 1.1;
-  await playBytes(() => nativeWav(text, code, v[0]), 16000, () => nudge);
+  const v = await phoneVoice(code, g, web); if (!v) throw Error('no voice on this phone');
+  await playBytes(() => nativeWav(text, code, v[0]), 16000, b => { if (misfit(v[1], g)) b.copyToChannel(recast(b.getChannelData(0), b.sampleRate, v[1], g), 0); });
 }
 
+const clock = t => new Date(t).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 let why = '';
 async function appSpeak(text, code, g, s) {
   const l = tongue(code), id = speakId;
@@ -370,9 +405,10 @@ async function appSpeak(text, code, g, s) {
   const natural = async () => { // Google's voice; true when it has spoken, or the turn is over
     if (!smart() || Date.now() <= webRest) return false;
     try { await webSpeak(text, g); return true; }
-    catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return true; why = e.message; webRest = Date.now() + 60000; return false; } // rest a minute, then try again
+    catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return true; why = e.message; webRest = e.message === 'limit' ? Math.max(Date.now() + 15000, freeAgain(SPEAKERS)) : Date.now() + 10000; return false; }
   };
   if (!local && await natural()) return;
+  if (!local && online() && NATIVE?.voicesOnline) try { return await phoneSpeak(text, code, g, true); } catch (e) { if (e.message === 'tap') throw e; if (id !== speakId) return; } // the phone maker's online voices, without a limit
   if (voices && speaks(code) && !S.fullBad) try {
     S.fullTry = true; save(); // if the phone runs out of memory and reloads, this is still set, and the large voices are skipped
     await play('full', text, code, g, () => {});
@@ -419,7 +455,7 @@ function deviceSpeak(text, code, g) {
     const u = new SpeechSynthesisUtterance(text);
     if (v) u.voice = v; u.lang = v ? v.lang : code;
     const own = (v && kind(v)) || S.own; // what the chosen voice sounds like before any change
-    if (g && own !== g) u.pitch = g === 'm' ? .8 : 1.15;
+    if (g && own !== g) u.pitch = g === 'm' ? .65 : 1.3;
     const t = setTimeout(() => { u.onend = u.onerror = null; synth.cancel(); no('silent'); }, 3000);
     u.onstart = () => clearTimeout(t);
     u.onend = () => { clearTimeout(t); ok(); };
@@ -443,6 +479,7 @@ async function speak(s, text, code, g) {
   catch {
     if (id === speakId) msg = why === '' && actx && actx.state !== 'running' ? 'Tap Play to hear it.' : `No ${byCode(code).name} voice would play.${why ? ` (${why})` : ''}`;
   }
+  if (!msg && S.how === 'auto' && aiKey && navigator.onLine && webRest > Date.now()) msg = why === 'limit' || freeAgain(SPEAKERS) > Date.now() ? `Google's free voice limit is used up until ${clock(webRest)}. Using this phone's voice.` : "Google's voice was slow. Used this phone's voice.";
   s.speaking = false;
   s.play.textContent = 'Play';
   const ended = id === speakId;
@@ -661,11 +698,23 @@ const online = () => S.how !== 'offline' && navigator.onLine;
 let aiRest = 0; // after Google refuses, leave it alone for five minutes
 const localFirst = (f, t) => S.how === 'local' && (gready(f, t) || !!(f.pack && t.pack && ready(f) && ready(t))); // the phone can do this pair by itself
 const smart = () => online() && !!aiKey && Date.now() > aiRest;
+// Google's free key allows only so many requests a day for each model. When one is used up, the next takes over.
+let spent = {}; try { spent = JSON.parse(localStorage.getItem('omni-spent') || '{}'); } catch {}
+const fresh = list => list.filter(m => !(spent[m] > Date.now()));
+const freeAgain = list => Math.min(...list.map(m => spent[m] || 0)); // when the first of them works again
+function spend(model, d) {
+  const all = JSON.stringify(d?.error || {}), wait = +(/"retryDelay":"(\d+)/.exec(all) || [0, 60])[1];
+  const pacific = new Date(new Date().toLocaleString('en-US', {timeZone: 'America/Los_Angeles'})), left = 86400000 - (pacific.getHours() * 3600 + pacific.getMinutes() * 60) * 1000;
+  spent[model] = Date.now() + (/PerDay|per day/i.test(all) ? left : Math.min(wait, 120) * 1000);
+  try { localStorage.setItem('omni-spent', JSON.stringify(spent)); } catch {}
+}
+function wakeOnline() { aiRest = webRest = 0; plainNext = recorderBad = false; spent = {}; try { localStorage.removeItem('omni-spent'); } catch {} } // a new choice or a new key starts afresh
 async function gemini(parts, signal) { // if the better model is slow, the faster one starts too, and the first answer wins
   const ctl = new AbortController(), off = () => ctl.abort(); signal.addEventListener('abort', off);
   let wake; const slow = new Promise(ok => { wake = ok; }); const t = setTimeout(wake, 2200);
-  const a = geminiWith([MODELS[0]], parts, ctl.signal); a.catch(wake);
-  const b = slow.then(() => geminiWith([MODELS[1]], parts, ctl.signal));
+  const [one, two] = fresh(MODELS); if (!one) { clearTimeout(t); throw Error('limit'); }
+  const a = geminiWith([one], parts, ctl.signal); a.catch(wake);
+  const b = two ? slow.then(() => geminiWith([two], parts, ctl.signal)) : a;
   try { return await Promise.any([a, b]); }
   catch (e) { if (signal.aborted) throw signal.reason; throw e.errors?.find(x => x.message === 'key') || e.errors?.[0] || e; }
   finally { clearTimeout(t); ctl.abort(); signal.removeEventListener('abort', off); }
@@ -692,6 +741,7 @@ async function geminiWith(models, parts, signal) {
     const why = d.error?.message || '';
     if (/api key|API_KEY/i.test(why) || res.status === 401 || res.status === 403) throw Error('key');
     if (res.status === 400 && thinking) { thinking = thinking === 'minimal' ? 'low' : ''; continue; } // not every model takes this setting
+    if (res.status === 429) spend(model, d);
     fail = res.status === 429 ? 'limit' : `error ${res.status}`;
     break;
   }
@@ -731,7 +781,7 @@ async function record(s) {
     tries++;
     const me = ahead = {ctl: new AbortController(), at: lastVoice, voice: null}, wav = build(), g = voiceOf(s), to = other(s);
     me.turn = aiTurn(lang(s), lang(to), g, {text: '', wav}, me.ctl.signal);
-    me.turn.then(a => { if (ahead === me && a.translation && !remote && !me.ctl.signal.aborted && Date.now() > webRest) me.voice = voiceStream(a.translation, castFor(s, g)); }).catch(() => {});
+    me.turn.then(async a => { await new Promise(ok => setTimeout(ok, Math.max(0, l.heard + S.wait * 1000 - 400 - Date.now()))); if (ahead === me && a.translation && !remote && !me.ctl.signal.aborted && Date.now() > webRest) me.voice = voiceStream(a.translation, castFor(s, g)); }).catch(() => {});
   };
   const close = () => {
     const rate = ctx?.sampleRate; shut(rate);
@@ -780,7 +830,7 @@ async function record(s) {
       const talking = e > Math.max(.003, Math.min(.04, Math.min(...recent) * 2.5)); // louder than the quietest recent moment
       s.mic.style.setProperty('--lvl', Math.min(1, Math.sqrt(e) * 2.5).toFixed(2));
       if (talking && ahead && l.loud > 0) drop(); // still speaking
-      if (!talking && l.spoke && !ahead && tries < 3 && Date.now() - l.heard > 550 && S.wait > .8) begin2();
+      if (!talking && l.spoke && !ahead && tries < 1 && Date.now() - l.heard > 550 && S.wait > .8) begin2();
       if (talking) { l.heard = Date.now(); l.loud = (l.loud || 0) + 1; lastVoice = chunks.length; if (l.loud > 2) l.spoke = true; }
       else if (!l.spoke) { l.loud = 0; if (chunks.length > 80) { chunks.shift(); lastVoice = 0; } }
       if (chunks.length > 470) l.stop(); // one minute
@@ -872,12 +922,13 @@ async function translate(s, wav, ahead) {
     } catch (e) {
       if (job !== me) return;
       if (wav || e.message === 'key') throw e;
+      if (e.message === 'limit') aiRest = Math.max(Date.now() + 15000, freeAgain(MODELS));
       out = ''; // typed or written words can still go through the other translators
     }
     if (!out && from.code === to.code) out = text;
     if (!out) out = await fetchTranslation(text, from.code, to.code, me.signal); else way = mine ? 'offline' : 'smart';
     if (job !== me) return;
-    if (way === 'offline' && S.how === 'auto') note(s, 'Translated offline.');
+    if (S.how === 'auto' && way !== 'smart') note(s, [way === 'offline' ? 'Translated offline.' : '', aiKey && navigator.onLine && aiRest > Date.now() ? `Google's free limit is used up until ${clock(aiRest)}. Using the basic translator.` : ''].filter(Boolean).join(' '));
     s.ask.hidden = /[?？؟]\s*$/.test(s.text.value);
     o.text.value = out;
     o.play.hidden = false;
@@ -899,7 +950,7 @@ async function translate(s, wav, ahead) {
     if (remote && s.text.value.trim()) return sendTurn(s.text.value.trim(), ''); // the other phone translates it
     s.go.hidden = !s.text.value.trim();
     if (wav) plainNext = true;
-    if (/^(key|limit)$/.test(e?.message) && (wav || e.message === 'key')) aiRest = Date.now() + 300000;
+    if (/^(key|limit)$/.test(e?.message) && (wav || e.message === 'key')) aiRest = e.message === 'key' ? Date.now() + 300000 : Math.max(Date.now() + 15000, freeAgain(MODELS));
     note(s, e?.message === 'key' ? 'Google refused your key. Add it again in Settings, or tap the mic for basic translation.'
       : wav ? `Smart mode did not answer (${e?.message === 'limit' ? 'free limit reached for now' : e?.message}). Tap the mic again to use the backup translator.`
       : e?.message === 'missing' ? 'Download the language above first.'
@@ -967,8 +1018,8 @@ async function listen(s) {
   hush(); unlock();
   note(other(s));
   const plain = plainNext; plainNext = false;
-  const own = !srBlocked && localFirst(lang(s), lang(other(s))); let strict = own;
-  NATIVE?.preferOffline?.(own);
+  const own = !srBlocked && localFirst(lang(s), lang(other(s))); let strict = own || S.how === 'offline';
+  NATIVE?.preferOffline?.(own || S.how === 'offline');
   if (smart() && !own && !plain && !recorderBad && navigator.mediaDevices && window.AudioWorkletNode) return record(s);
   if (!srBlocked && PHONE && choice(s) === 'auto' && !s.checked && navigator.mediaDevices && !(await checkVoice(s))) return;
   if (!srBlocked) {
@@ -1078,14 +1129,24 @@ $('#free').onchange = e => { S.free = e.target.checked; save(); };
 $('#wait').onchange = e => { S.wait = +e.target.value; save(); };
 $('#own').onchange = e => { S.own = e.target.value; save(); };
 $('#tryM').onclick = () => tryVoice('m'); $('#tryF').onclick = () => tryVoice('f'); $('#tryO').onclick = () => tryVoice('');
-function openSettings() { $('#opts').showModal(); $('#key').value = ''; keyState(); listPacks(); }
+function openSettings() { $('#opts').showModal(); $('#key').value = ''; keyState(); listPacks(); modeNow(); }
 $('#get').onclick = () => todo === 'ai' ? openSettings() : todo === 'google' ? getGoogle() : todo === 'voices' ? getVoices() : getPacks([...new Set([...lacking(), ...mute()])]);
 $('#later').onclick = () => {
   if (todo === 'ai') S.laterAI = true;
   else if (todo === 'google') { skip = true; S.noG = true; } else S.later = true;
   save(); if (!getting) showPack();
 };
-$('#how').onchange = e => { S.how = e.target.value; save(); showPack(); };
+$('#how').onchange = e => { // takes effect at once: whatever was running or resting under the old choice is dropped
+  S.how = e.target.value; job?.abort(); job = null; hush(); if (live) { live.stop(); finish(''); }
+  wakeOnline(); NATIVE?.preferOffline?.(S.how !== 'auto'); save(); showPack(); modeNow();
+};
+function modeNow() { // what is really in use, in one line
+  const now = Date.now(), net = navigator.onLine;
+  $('#howNow').textContent = S.how === 'offline' ? 'Now: everything on this phone.' : !net ? 'Now: no internet, so offline.'
+    : S.how === 'local' ? 'Now: this phone first, internet only if needed.'
+    : !aiKey ? 'Now: basic online translation. Add a Google key for natural voices.'
+    : `Now: ${aiRest > now ? 'basic online translation' : 'Google translation'}, ${webRest > now ? `this phone's voice (Google's is used up until ${clock(webRest)})` : "Google's voice"}.`;
+}
 function keyState(t) {
   $('#keyNote').textContent = t || (aiKey ? 'Smart mode is on.' : '');
   $('#keyDrop').hidden = !aiKey; $('#keySteps').hidden = !!aiKey; if (aiKey) $('#keyHand').hidden = true;
@@ -1098,7 +1159,7 @@ async function useKey(raw) {
     const res = await fetch(GEMINI + '?pageSize=1', {headers: {'x-goog-api-key': k}});
     if (!res.ok) return keyState(res.status === 429 ? 'Google is busy. Try again in a minute.' : 'Google did not accept this key. Copy the whole key and try again.');
   } catch { return keyState('Could not reach Google. Check your internet.'); }
-  aiKey = k; aiRest = 0; try { localStorage.setItem(KEYNAME, k); } catch {}
+  aiKey = k; wakeOnline(); try { localStorage.setItem(KEYNAME, k); } catch {}
   $('#key').value = ''; if (S.how === 'offline') S.how = 'auto'; save(); paint(); showPack(); keyState();
 }
 $('#keyPaste').onclick = async () => {
