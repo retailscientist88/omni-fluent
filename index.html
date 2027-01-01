@@ -345,6 +345,9 @@ async function play(which, text, code, g, onProgress) {
   const job = voiceAsk('speak', {text, lang: base(code), g}, {
     progress(p) { late(45000); onProgress?.(p); },
     audio(data, rate) {
+      let top = 0; for (let i = 0; i < data.length; i += 7) top = Math.max(top, Math.abs(data[i]));
+      if (!(top > .01)) return; // silence does not count
+      if (!heard) onProgress?.(null);
       heard = true;
       if (which === 'lite' && !shift) { // one voice per language: move it towards a man's or a woman's pitch
         const own = g && voicePitch(data, rate), fits = own && (own < SPLIT) === (g === 'm');
@@ -357,7 +360,7 @@ async function play(which, text, code, g, onProgress) {
     }
   }, which);
   engines[which].calls.get(vnext).cut = () => { clearTimeout(late.t); cut(); };
-  try { await Promise.race([job.then(() => tail), stopped, tooLate]); } finally { clearTimeout(late.t); }
+  try { await Promise.race([job.then(() => { if (!heard) throw Error('the voice made no sound'); return tail; }), stopped, tooLate]); } finally { clearTimeout(late.t); }
   return true;
 }
 let why = '';
@@ -366,7 +369,7 @@ async function appSpeak(text, code, g, s) {
   why = '';
   if (voices && speaks(code) && !S.fullBad) try {
     S.fullTry = true; save(); // if the phone runs out of memory and reloads, this is still set, and the large voices are skipped
-    await play('full', text, code, g);
+    await play('full', text, code, g, () => {});
     S.fullTry = false; save();
     return;
   } catch (e) { S.fullTry = false; save(); if (e.message === 'tap') throw e; why = e.message; stopEngine('full', why); if (id !== speakId) return; }
@@ -374,7 +377,7 @@ async function appSpeak(text, code, g, s) {
     const first = !lite.has(l);
     if (first && s) note(s, `Getting the ${byCode(code).name} voice, once only…`);
     try {
-      await play('lite', text, code, g, p => { if (s && id === speakId) note(s, `Getting the ${byCode(code).name} voice, once only: ${mb(p.got)} of ${mb(p.total)}`); });
+      await play('lite', text, code, g, p => { if (s && id === speakId) note(s, !p ? 'Speaking…' : `Getting the ${byCode(code).name} voice, once only: ${mb(p.got)} of ${mb(p.total)}`); });
       if (first) readVoices();
       return;
     } catch (e) { if (e.message === 'tap') throw e; why = e.message; if (first) readVoices(); if (id !== speakId) return; }
