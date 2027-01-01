@@ -1,6 +1,6 @@
 'use strict';
 // Keeps the app itself on the phone so it opens without internet. Language packs and voices are stored separately.
-const SHELL = 'omni-shell-20';
+const SHELL = 'omni-shell-21';
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'style.css', 'hello.svg', 'icon.svg', 'manrope.woff', 'inter.woff', 'app.js', 'ui.js', 'engine/worker.js', 'engine/voice.js', 'engine/voice-lite.js', 'engine/bergamot-translator-worker.js', 'engine/bergamot-translator-worker.wasm'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('omni-shell') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())));

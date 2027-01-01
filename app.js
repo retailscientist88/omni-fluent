@@ -167,11 +167,22 @@ const kind = v => WOMEN.test(v.name) ? 'f' : MEN.test(v.name) ? 'm' : '';
 // ---- The app's own voices ----
 const SPOKEN = new Set('en ko ja ar bg cs da de el es et fi fr hi hr hu id it lt lv nl pl pt ro ru sk sl sv tr uk vi'.split(' '));
 const VOICE_MB = 207;
-const LITE = new Set('ar hi es fr de pt ru vi kn ta te bn mr gu ml pa ur fa tr id th pl uk nl'.split(' ')); // small voices, fetched when first needed
+const LITE = new Set('zh ar hi es fr de pt ru vi kn ta te bn mr gu ml pa ur fa tr id th pl uk nl he ms fil is ca eu sw'.split(' ')); // small voices, fetched when first needed
 let voices = false, vnext = 0, actx = null, playing = [], lite = new Set();
 const engines = {full: {file: 'engine/voice.js', w: null, calls: new Map()}, lite: {file: 'engine/voice-lite.js', w: null, calls: new Map()}};
 const base = code => code.split('-')[0];
-const speaks = code => SPOKEN.has(code.split('-')[0]);
+// Languages without a voice of their own are read by their closest relative
+const LIKE = {bs: 'hr', sr: 'hr', nb: 'sv', af: 'nl', gl: 'es'};
+const tongue = code => LIKE[base(code)] || base(code);
+const speaks = code => SPOKEN.has(tongue(code));
+const BIG = new Set('te mr gu ml pa he is ca eu'.split(' ')), voiceMB = code => tongue(code) === 'zh' ? 39 : BIG.has(tongue(code)) ? 114 : 38;
+const LATIN = {а:'a',б:'b',в:'v',г:'g',д:'d',ђ:'đ',е:'e',ж:'ž',з:'z',и:'i',ј:'j',к:'k',л:'l',љ:'lj',м:'m',н:'n',њ:'nj',о:'o',п:'p',р:'r',с:'s',т:'t',ћ:'ć',у:'u',ф:'f',х:'h',ц:'c',ч:'č',џ:'dž',ш:'š'};
+const readable = (text, code) => base(code) === 'sr' ? text.replace(/[\u0400-\u04ff]/g, c => LATIN[c] || (x => x ? x[0].toUpperCase() + x.slice(1) : c)(LATIN[c.toLowerCase()])) : text;
+const onThisPhone = code => { // does this language speak without internet?
+  const t = tongue(code);
+  if (t === 'en' || lite.has(t) || (voices && SPOKEN.has(t))) return true;
+  try { return !!NATIVE && JSON.parse(NATIVE.voices(code)).length > 0; } catch { return false; }
+};
 const readVoices = async () => {
   try { voices = !!await (await caches.open('omni-voice-1')).match(new URL('engine/voice/ready', location.href).href); } catch {}
   try { lite = new Set((await (await caches.open('omni-lite-1')).keys()).map(r => r.url).filter(u => u.includes('/engine/lite/')).map(u => u.split('/lite/')[1])); } catch {}
@@ -215,7 +226,7 @@ async function play(which, text, code, g, onProgress) {
   const stopped = new Promise(ok => { cut = ok; });
   const tooLate = new Promise((_, no) => { late = ms => { clearTimeout(late.t); late.t = setTimeout(() => { if (!heard) { no(Error('the voice took too long')); stopEngine(which, 'the voice took too long'); } }, ms); }; });
   late(45000);
-  const job = voiceAsk('speak', {text, lang: base(code), g}, {
+  const job = voiceAsk('speak', {text: readable(text, code), lang: tongue(code), g}, {
     progress(p) { late(45000); onProgress?.(p); },
     audio(data, rate) {
       let top = 0; for (let i = 0; i < data.length; i += 7) top = Math.max(top, Math.abs(data[i]));
@@ -353,7 +364,7 @@ async function phoneSpeak(text, code, g) {
 
 let why = '';
 async function appSpeak(text, code, g, s) {
-  const l = base(code), id = speakId;
+  const l = tongue(code), id = speakId;
   why = '';
   const local = S.how === 'local';
   const natural = async () => { // Google's voice; true when it has spoken, or the turn is over
@@ -427,10 +438,10 @@ async function speak(s, text, code, g) {
   guessed = false;
   try {
     try { await appSpeak(text, code, g, s); } catch (e) { if (e.message === 'tap') throw e; if (id === speakId) { note(s, 'Speaking…'); await deviceSpeak(text, code, g); if (PHONE && base(code) !== 'en') guessed = true; } }
-    if (guessed) msg = `Heard nothing? Your phone may not have a ${byCode(code).name} voice.${speaks(code) && !voices ? ' Add the large voices in Settings.' : ''}${why ? ` (${why})` : ''}`;
+    if (guessed) msg = `No ${byCode(code).name} voice on this phone yet. Download it above.${why ? ` (${why})` : ''}`;
   }
   catch {
-    if (id === speakId) msg = why === '' && actx && actx.state !== 'running' ? 'Tap Play to hear it.' : `No ${byCode(code).name} voice would play.${speaks(code) && !voices ? ' Add the large voices in Settings.' : ''}${why ? ` (${why})` : ''}`;
+    if (id === speakId) msg = why === '' && actx && actx.state !== 'running' ? 'Tap Play to hear it.' : `No ${byCode(code).name} voice would play.${why ? ` (${why})` : ''}`;
   }
   s.speaking = false;
   s.play.textContent = 'Play';
@@ -507,6 +518,7 @@ async function readPacks() {
 const ready = l => both(l).every(p => have.has(p));
 const offline = () => lang(side.A).pack && lang(side.B).pack;
 const lacking = () => offline() && !(gready(lang(side.A), lang(side.B)) && gready(lang(side.B), lang(side.A))) ? [lang(side.A), lang(side.B)].filter(l => !ready(l)) : [];
+const mute = () => [lang(side.A), lang(side.B)].filter(l => !onThisPhone(l.code) && (LITE.has(tongue(l.code)) || speaks(l.code)));
 const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB';
 const names = ls => ls.map(l => l.name).join(' and ');
 let getting = null, strip = 0, todo = 'packs', skip = false;
@@ -528,20 +540,18 @@ async function showPack() { // the bar under the title: what the chosen language
     $('#need').textContent = `Download Google's offline ${names([lang(side.A), lang(side.B)])}.`;
     return;
   }
-  const need = lacking();
-  if (!need.length && !voices && !S.later && [lang(side.A), lang(side.B)].some(l => speaks(l.code) && !LITE.has(base(l.code)) && base(l.code) !== 'en')) {
-    bar.hidden = false; $('#bar').hidden = true; todo = 'voices';
-    $('#get').hidden = $('#later').hidden = false; $('#get').textContent = `Download ${VOICE_MB} MB`; $('#later').textContent = 'Not now';
-    $('#need').textContent = "Add voices so your language can be spoken.";
-    return;
-  }
-  bar.hidden = !need.length;
+  const packs = lacking(), silent = mute(), need = [...new Set([...packs, ...silent])], auto = S.how === 'auto';
+  bar.hidden = !need.length || (auto && S.later && !packs.length);
   $('#bar').hidden = true;
   if (!need.length) { if (google !== 'ready' && offline() && [lang(side.A), lang(side.B)].every(ready)) ask('warm', {pairs: [...route(lang(side.A), lang(side.B)), ...route(lang(side.B), lang(side.A))]}).catch(() => {}); return; }
-  $('#get').hidden = false; $('#get').textContent = 'Download';
-  $('#need').textContent = `Use ${names(need)} without internet.`;
-  try { const n = await ask('size', {pairs: need.flatMap(both)}); if (me === strip && !getting) $('#get').textContent = `Download ${mb(n)}`; }
-  catch { if (me === strip && !getting) $('#need').textContent = `Use ${names(need)} without internet.`; }
+  $('#get').hidden = false; $('#get').textContent = 'Download'; $('#later').hidden = packs.length > 0 || !auto; $('#later').textContent = 'Not now'; if (!$('#later').hidden) todo = 'mute';
+  $('#need').textContent = packs.length ? `Use ${names(need)} without internet.` : `Add the ${names(need)} voice for offline use.`;
+  const extra = voicesFor(need);
+  try { const n = packs.length ? await ask('size', {pairs: packs.flatMap(both)}) : 0; if (me === strip && !getting) $('#get').textContent = `Download ${mb(n + extra)}`; } catch {}
+}
+function voicesFor(ls) { // how much the voices for these languages still take, in bytes
+  const t = [...new Set(ls.filter(l => !onThisPhone(l.code)).map(l => tongue(l.code)))];
+  return 1e6 * (t.filter(x => LITE.has(x)).reduce((a, x) => a + voiceMB(x), 0) + (t.some(x => !LITE.has(x) && SPOKEN.has(x)) ? VOICE_MB : 0));
 }
 async function getGoogle() {
   const a = lang(side.A), b = lang(side.B), got = [0, 0];
@@ -586,19 +596,28 @@ async function getPacks(ls) {
   for (const [i, l] of ls.entries()) {
     const label = ls.length > 1 ? `${l.name} (${i + 1} of ${ls.length})` : l.name;
     $('#need').textContent = `Downloading ${label}…`; $('#bar').value = 0;
+    if (!l.pack || ready(l)) continue;
     try { await ask('install', {pairs: both(l)}, p => { $('#bar').value = p.got / p.total; $('#need').textContent = `Downloading ${label}: ${mb(p.got)} of ${mb(p.total)}`; }); }
     catch (e) { problem = e.message === 'full' ? 'Your phone is out of space. Remove a language in Settings, then try again.' : `${l.name} did not finish. Check your internet and tap Download to carry on.`; break; }
     await readPacks(); listPacks();
   }
-  if (!problem) for (const l of ls.length > 2 ? [] : ls) if (LITE.has(base(l.code)) && !lite.has(base(l.code))) {
-    $('#need').textContent = `Downloading the ${l.name} voice…`; $('#bar').value = 0;
-    try { await voiceAsk('install', {lang: base(l.code)}, {progress(p) { $('#bar').value = p.got / p.total; $('#need').textContent = `Downloading the ${l.name} voice: ${mb(p.got)} of ${mb(p.total)}`; }}, 'lite'); } catch {}
-    await readVoices();
+  const mayBe = ls.filter(l => !onThisPhone(l.code)), noVoice = [];
+  if (!problem) for (const [i, l] of mayBe.entries()) {
+    if (onThisPhone(l.code)) continue; // a relative's voice has just arrived
+    const big = !LITE.has(tongue(l.code)); if (big && !speaks(l.code)) continue;
+    const label = mayBe.length > 1 ? `voice ${i + 1} of ${mayBe.length}` : `the ${l.name} voice`;
+    $('#need').textContent = `Downloading ${label}…`; $('#bar').value = 0;
+    try {
+      if (big) { await voiceAsk('install', {}, {progress(n) { $('#bar').value = n / (VOICE_MB * 1e6); $('#need').textContent = `Downloading ${label}: ${mb(Math.min(n, VOICE_MB * 1e6))} of ${VOICE_MB} MB`; }}); S.fullBad = false; save(); }
+      else await voiceAsk('install', {lang: tongue(l.code)}, {progress(p) { $('#bar').value = p.got / p.total; $('#need').textContent = `Downloading ${label}: ${mb(p.got)} of ${mb(p.total)}`; }}, 'lite');
+    } catch (e) { noVoice.push(`${l.name} (${e.message})`); if (!navigator.onLine) break; }
+    await readVoices(); listPacks();
   }
+  if (noVoice.length) problem = `Voice not ready: ${noVoice.slice(0, 2).join(', ')}. Tap Download to try again.`;
   lock?.release?.().catch(() => {});
   getting = null; listPacks();
   await showPack();
-  if (problem) { bar.hidden = false; $('#need').textContent = problem; }
+  if (problem) { bar.hidden = false; $('#need').textContent = problem; $('#get').hidden = false; $('#get').textContent = 'Download'; todo = 'packs'; }
 }
 async function dropPack(l) {
   const box = await caches.open('omni-packs-1');
@@ -607,6 +626,7 @@ async function dropPack(l) {
     await box.delete(markUrl(p));
     for (const q of await box.keys()) if (q.url.includes('/' + p + '/')) await box.delete(q);
   }
+  const t = tongue(l.code); if (lite.has(t) && !LANGS.some(x => x !== l && tongue(x.code) === t && ready(x))) { await voiceAsk('remove', {lang: t}, {}, 'lite').catch(() => {}); await readVoices(); }
   worker?.terminate(); worker = null; calls.clear();
   await readPacks(); listPacks(); showPack();
 }
@@ -615,19 +635,19 @@ function listPacks() {
   ul.textContent = '';
   const vb = $('#voicesBtn'); vb.textContent = voices ? 'Remove' : `Download ${VOICE_MB} MB`; vb.disabled = !!getting;
   vb.onclick = () => { if (voices) return dropVoices(); $('#opts').close(); getVoices(); };
-  const rest = LANGS.filter(l => l.pack && l.pack !== 'en' && !ready(l)), all = $('#allBtn');
+  const whole = l => (!l.pack || ready(l)) && onThisPhone(l.code), rest = LANGS.filter(l => l.pack !== 'en' && !whole(l)), all = $('#allBtn');
   all.hidden = !rest.length; all.disabled = !!getting;
-  all.textContent = `Get all ${rest.length}, about ${mb(rest.length * 65e6)}`;
+  all.textContent = `Get all ${rest.length}, about ${mb(rest.filter(l => l.pack && !ready(l)).length * 65e6 + voicesFor(rest))}`;
   all.onclick = () => { $('#opts').close(); getPacks(rest); };
   for (const region of ['Indian', 'Asian', 'European', 'African']) {
-    const ls = LANGS.filter(l => l.region === region && l.pack), left = ls.filter(l => !ready(l));
+    const ls = LANGS.filter(l => l.region === region), left = ls.filter(l => !whole(l));
     const row = (text, label, act, head) => {
       const li = document.createElement('li'), t = document.createElement(head ? 'h3' : 'span'); t.textContent = text; li.append(t);
       if (label) { const b = document.createElement('button'); b.textContent = label; b.disabled = !!getting; b.onclick = act; li.append(b); }
       ul.append(li);
     };
-    row(region + ' languages', left.length > 1 ? `Get all ${left.length}, about ${mb(left.length * 65e6)}` : '', () => { $('#opts').close(); getPacks(left); }, true);
-    for (const l of ls) ready(l) ? row(l.name + ' ✓', 'Remove', () => dropPack(l)) : row(l.name, 'Download', () => { $('#opts').close(); getPacks([l]); });
+    row(region + ' languages', left.length > 1 ? `Get all ${left.length}, about ${mb(left.filter(l => l.pack && !ready(l)).length * 65e6 + voicesFor(left))}` : '', () => { $('#opts').close(); getPacks(left); }, true);
+    for (const l of ls) whole(l) ? row(l.name + (l.pack ? ' ✓' : ' (voice only) ✓'), 'Remove', () => dropPack(l)) : row(l.name + (l.pack ? '' : ' (voice only)'), l.pack && ready(l) ? 'Add voice' : 'Download', () => { $('#opts').close(); getPacks([l]); });
   }
 }
 
@@ -1059,7 +1079,7 @@ $('#wait').onchange = e => { S.wait = +e.target.value; save(); };
 $('#own').onchange = e => { S.own = e.target.value; save(); };
 $('#tryM').onclick = () => tryVoice('m'); $('#tryF').onclick = () => tryVoice('f'); $('#tryO').onclick = () => tryVoice('');
 function openSettings() { $('#opts').showModal(); $('#key').value = ''; keyState(); listPacks(); }
-$('#get').onclick = () => todo === 'ai' ? openSettings() : todo === 'google' ? getGoogle() : todo === 'voices' ? getVoices() : getPacks(lacking());
+$('#get').onclick = () => todo === 'ai' ? openSettings() : todo === 'google' ? getGoogle() : todo === 'voices' ? getVoices() : getPacks([...new Set([...lacking(), ...mute()])]);
 $('#later').onclick = () => {
   if (todo === 'ai') S.laterAI = true;
   else if (todo === 'google') { skip = true; S.noG = true; } else S.later = true;

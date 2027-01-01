@@ -1,13 +1,19 @@
 // Man's and woman's voices that run on the device: Supertonic 3 (Supertone Inc., OpenRAIL-M), one download for 31 languages.
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js';
+let pipeline;
+const program = async () => { // kept on the phone, so the voices also start without internet
+  if (pipeline) return;
+  const u = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js', box = await caches.open('omni-voice-1');
+  let r = await box.match(u); if (!r) { const f = await fetch(u); if (!f.ok) throw Error('download'); await box.put(u, f.clone()); r = f; }
+  const m = await import(URL.createObjectURL(new Blob([await r.arrayBuffer()], {type: 'text/javascript'})));
+  m.env.allowLocalModels = false; pipeline = m.pipeline;
+};
 const REPO = 'open-world-group/Supertonic-3-ONNX', REV = '0642207fc25f1a390cde0d7a4536de477d372b4a';
-env.allowLocalModels = false;
 let tts, last = 0; const styles = {};
-const load = tell => tts ||= pipeline('text-to-speech', REPO, {
+const load = tell => tts ||= program().then(() => pipeline('text-to-speech', REPO, {
   revision: REV, device: 'wasm',
   dtype: {text_encoder: 'fp32', latent_denoiser: 'q8', voice_decoder: 'fp32'},
   progress_callback: tell
-}).catch(e => { tts = null; throw e; });
+})).catch(e => { tts = null; throw e; });
 async function style(g) {
   const name = g === 'm' ? 'M1' : 'F1';
   if (styles[name]) return styles[name];
