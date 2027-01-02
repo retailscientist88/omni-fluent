@@ -36,7 +36,7 @@ jobs:
           if [ -n "$SIGNING_KEY" ]; then
             d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
             printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$d/key.pem"
-            openssl pkey -in "$d/key.pem" -outform DER -out "$d/key.pk8" 2>/dev/null || { echo '::error::SIGNING_KEY is not complete. Copy it again from the backup file.'; exit 1; }
+            openssl pkcs8 -topk8 -nocrypt -in "$d/key.pem" -outform DER -out "$d/key.pk8" 2>/dev/null || { echo '::error::SIGNING_KEY is not complete. Copy it again from the backup file.'; exit 1; }
             openssl x509 -in "$d/key.pem" -out "$d/cert.pem" 2>/dev/null || { echo '::error::SIGNING_KEY has no certificate. Copy the whole backup file.'; exit 1; }
             "$tools/apksigner" sign --key "$d/key.pk8" --cert "$d/cert.pem" --out geolingo.apk aligned.apk
           else
