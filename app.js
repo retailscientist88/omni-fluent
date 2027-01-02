@@ -593,7 +593,7 @@ async function showPack() { // the bar under the title: what the chosen language
   const coming = wait.filter(l => mlBusy.has(mlCode(l)));
   if (coming.length) {
     bar.hidden = false; $('#get').hidden = $('#later').hidden = true; $('#bar').hidden = false; $('#bar').removeAttribute('value');
-    $('#need').textContent = `Getting ${names(coming)} ready on this phone. You can start talking now.`;
+    $('#need').textContent = `Getting ${names(coming)} ready. You can already talk.`;
     return;
   }
   if (google === 'get') {
