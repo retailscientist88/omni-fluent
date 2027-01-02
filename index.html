@@ -56,24 +56,6 @@
   </div>
 </section>
 
-<!-- Natural voices: the person's own Google key, step by step -->
-<section class="screen" id="s-key" hidden>
-  <header class="bar1"><h2>Turn on natural voices</h2></header>
-  <div class="body">
-    <p class="lead">Connect Google's AI for better translations and lifelike voices. It is free and takes a minute.</p>
-    <ol class="steps">
-      <li><b>Open Google AI Studio</b><small>Sign in with any Google account.</small><a class="main" id="ksOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Open Google</a></li>
-      <li><b>Create your key</b><small>Accept Google's terms if asked. Tap <i>Create API key</i>. If it asks for a project, choose or create one.</small></li>
-      <li><b>Copy it</b><small>Tap the copy icon beside the key. Keep it private, like a password.</small></li>
-      <li><b>Come back and paste</b><small>The key stays on this phone.</small><button class="main" id="ksPaste">Paste my key</button></li>
-    </ol>
-    <p id="ksHand" hidden><input id="ksKey" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Press and hold here, then Paste"></p>
-    <p id="ksNote" class="msg" role="status"></p>
-    <p class="tip">Free use has a daily limit. After that, GeoLingo uses your phone's voices. Recordings go to Google, which may use them with a free key, so avoid private matters.</p>
-    <button class="text" id="ksLater">Not now</button>
-  </div>
-</section>
-
 <!-- Home -->
 <section class="screen" id="s-home" hidden>
   <header class="bar1"><h1 class="word"><svg class="logo" viewBox="0 0 176 167" aria-hidden="true"><path d="M87 12H84C40 12 12 40 12 73C12 104 38 125.500 73.500 125.500L45.500 155L110 126C142 126 164 106 164 78C164 55 150 36 126.500 25.500"/><path class="bars" d="M38 61V77M63 47V91M88 33V104M113.5 47V91M138.5 61V77"/></svg>geolingo</h1><button class="icon" id="set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></header>
@@ -175,6 +157,21 @@
   </details>
 </dialog>
 
+<!-- Smart mode: the person's own Google key, step by step -->
+<dialog id="keyPop" aria-labelledby="ksTitle">
+  <div class="keypop">
+    <h2 id="ksTitle">Set up Smart mode</h2>
+    <p class="lead">Better translations and natural voices from Google. Free, and takes a minute.</p>
+    <ol class="steps">
+      <li><b>Get your free key</b><small>Sign in to Google, tap <i>Create API key</i>, then the copy icon.</small><a class="main" id="ksOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Open Google</a></li>
+      <li><b>Come back and paste it</b><small>It stays on this phone. Keep it private, like a password.</small><button class="main" id="ksPaste">Paste my key</button></li>
+    </ol>
+    <p id="ksHand" hidden><input id="ksKey" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Press and hold here, then Paste"></p>
+    <p id="ksNote" class="msg" role="status"></p>
+    <p class="tip">Free use has a daily limit, then your phone's voices take over. With a free key Google may use what you say, so avoid private matters.</p>
+    <button class="text" id="ksLater">Not now</button>
+  </div>
+</dialog>
 <dialog id="guide" aria-labelledby="howTitle">
   <div class="top"><h2 id="howTitle"></h2></div>
   <div id="howBody"></div>

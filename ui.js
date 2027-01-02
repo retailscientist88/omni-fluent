@@ -130,19 +130,28 @@ async function cameBack(url) { // from Google, or from a password reset email
   } catch { $('#authNote').textContent = 'Signing in did not finish. Try again.'; }
   return false;
 }
-// ---- First time on this phone: fingerprint, then natural voices ----
+// ---- First session on this phone: fingerprint, then Smart mode ----
+let welcoming = false;
 async function welcome() {
-  if (!session || !profile) return;
+  if (welcoming || !session || !profile || $('#splash:not(.off)')) return; // under the splash it waits: the splash calls it when it ends
+  welcoming = true; try { await greet(); } finally { welcoming = false; }
+}
+async function greet() {
   if (canLock() && !lockOn() && !kept('geolingo-asked-finger')) {
     keep('geolingo-asked-finger', 1);
     if (await choose('Sign in with your fingerprint?', 'Next time, open GeoLingo with a touch instead of a password.', [['Use fingerprint', 'yes', 'main'], ['Not now', '']]) === 'yes') await setLock(true);
   }
-  if (!aiKey && !kept('geolingo-asked-key') && at === 'home') { keep('geolingo-asked-key', 1); openKey(); }
+  if (!aiKey && !kept('geolingo-asked-key') && at === 'home') openKey();
 }
-function openKey() { $('#opts').close(); $('#ksNote').textContent = ''; $('#ksHand').hidden = true; show('key'); }
+function openKey() {
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('#ksNote').textContent = ''; $('#ksHand').hidden = true; $('#keyPop').showModal(); $('#keyPop').scrollTop = 0;
+}
 $('#keyGuide').onclick = openKey;
-$('#ksLater').onclick = () => { S.laterAI = true; save(); goHome(); toast('You can do this later in Settings.'); };
-async function keyFrom(raw) { const ok = await useKey(raw); $('#ksNote').textContent = ok ? '' : $('#keyNote').textContent; if (ok) { $('#ksKey').value = ''; goHome(); toast('Natural voices are on.'); } }
+$('#ksLater').onclick = () => $('#keyPop').close();
+// Counted as asked only once it is closed, so it returns if the phone closes the app while Google is open
+$('#keyPop').onclose = () => { if (at === 'home') keep('geolingo-asked-key', 1); if (!aiKey) { S.laterAI = true; save(); showPack(); toast('You can set up Smart mode later in Settings.'); } };
+async function keyFrom(raw) { const ok = await useKey(raw); $('#ksNote').textContent = ok ? '' : $('#keyNote').textContent; if (ok) { $('#ksKey').value = ''; $('#keyPop').close(); toast('Smart mode is on.'); } }
 $('#ksPaste').onclick = async () => {
   let t = ''; try { t = NATIVE?.clipboard ? NATIVE.clipboard() : await navigator.clipboard.readText(); } catch { $('#ksHand').hidden = false; $('#ksKey').focus(); $('#ksNote').textContent = 'Press and hold in the box, then tap Paste.'; return; }
   $('#ksNote').textContent = 'Checking with Google…'; keyFrom(t);
@@ -177,7 +186,6 @@ async function back() {
   const d = document.querySelector('dialog[open]'); if (d) return d.close('');
   if ($('#splash')) return;
   if (at === 'chat') return $('#chatBack').click();
-  if (at === 'key') return $('#ksLater').click();
   if (at === 'net' || at === 'near' || at === 'one' || (at === 'you' && profile)) return goHome();
   if (await choose('Exit GeoLingo?', '', [['Exit', 'yes', 'main'], ['Stay', '']]) === 'yes') NATIVE ? (NATIVE.exit ? NATIVE.exit() : NATIVE.leave()) : leavePage();
 }
@@ -219,7 +227,7 @@ async function enter() { // after signing in, or on opening the app
     if (!p.length) { profile = null; return openYou(true); }
     profile = p[0]; keep('omni-profile', profile);
   } catch (e) { if (!session) return; if (!profile) { show('auth'); $('#authNote').textContent = 'Could not load your profile. Check your internet.'; return; } } // offline: use what this phone remembers
-  useProfile(); paintHome(); show('home'); startLive();
+  useProfile(); paintHome(); show('home'); startLive(); welcome();
 }
 $('#goOne').onclick = () => { unlock(); reset(); show('one'); firstTime('one'); };
 
