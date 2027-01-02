@@ -78,6 +78,8 @@ async function db(path, {method = 'GET', body, headers} = {}) {
 }
 const rpc = (name, body = {}) => db('rpc/' + name, {method: 'POST', body});
 function signedOut(t) {
+  report = owner = null; $('#oList').textContent = '';
+  if (syncing()) dropKey(); keep('geolingo-sync', null); // a key that lives in the account leaves with it
   leaveChat(); stopNear(); stopLive(); setSession(null); profile = null; keep('omni-profile', null); links = [];
   if (lockOn()) { NATIVE.bioForget(); keep('geolingo-finger', null); } $('#finger').hidden = true;
   S.log = []; save(); authMode(false); show('auth'); $('#authNote').textContent = t || '';
@@ -136,7 +138,7 @@ async function cameBack(url) { // from Google, or from a password reset email
 let welcoming = false;
 async function welcome() {
   if (welcoming || !session || !profile || $('#splash:not(.off)')) return; // under the splash it waits: the splash calls it when it ends
-  welcoming = true; try { await greet(); } finally { welcoming = false; }
+  welcoming = true; try { sendCount(); await greet(); await syncKey(); } finally { welcoming = false; }
 }
 async function greet() {
   if (canLock() && !lockOn() && !kept('geolingo-asked-finger')) {
@@ -150,6 +152,69 @@ function openKey() {
 }
 $('#keyGuide').onclick = openKey;
 $('#ksLater').onclick = () => $('#keyPop').close();
+// ---- Counting sentences: only the number, sent in small batches, kept on the phone while offline ----
+window.countOne = () => { if (!session) return; const c = kept('geolingo-count'), n = (c?.id === session.id ? c.n : 0) + 1; keep('geolingo-count', {id: session.id, n}); if (n >= 5) sendCount(); };
+let counting = false;
+async function sendCount() {
+  const c = kept('geolingo-count'); if (counting || !session || c?.id !== session.id || !c.n || !navigator.onLine) return;
+  counting = true;
+  try { await rpc('add_sentences', {n: c.n}); const now = kept('geolingo-count'); if (now?.id === c.id) keep('geolingo-count', {id: c.id, n: Math.max(0, now.n - c.n)}); } catch {} // still there for next time
+  counting = false;
+}
+addEventListener('online', sendCount); document.addEventListener('visibilitychange', sendCount);
+// ---- Owner view ----
+let owner = null, report = null; // owner: {id, yes}, asked once per sign-in
+async function checkOwner() {
+  $('#ownerBtn').hidden = !(owner?.id === session?.id && owner?.yes);
+  if (owner?.id === session?.id) return;
+  const id = session?.id; try { owner = {id, yes: await rpc('am_owner') === true}; } catch { return; }
+  $('#ownerBtn').hidden = !(session?.id === id && owner.yes);
+}
+const count = n => Number(n || 0).toLocaleString(), day = t => new Date(t).toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'});
+async function openOwner() {
+  show('owner'); $('#oFind').value = ''; $('#oList').textContent = ''; $('#oNote').textContent = 'Loading…';
+  try { await sendCount(); report = await rpc('owner_report'); } catch { $('#oNote').textContent = 'Could not load. Check your internet.'; return; }
+  $('#oUsers').textContent = count(report.users); $('#oWeek').textContent = count(report.week); $('#oAll').textContent = count(report.sentences); paintReport();
+}
+function paintReport() {
+  if (!report) return;
+  const q = $('#oFind').value.trim().toLowerCase(), id = q.replace(/-/g, ''), list = report.people.filter(p => !q || (p.name || '').toLowerCase().includes(q) || (id && (p.code || '').toLowerCase().includes(id)));
+  $('#oList').textContent = ''; $('#oNote').textContent = list.length ? '' : 'Nobody found.';
+  for (const p of list) $('#oList').append(el('li', {className: 'orow'}, el('span', {}, el('b', {textContent: p.name || 'No profile yet'}), el('small', {textContent: `${p.code ? pretty(p.code) + '. ' : ''}Joined ${day(p.joined)}.${p.last ? ` Last used ${day(p.last)}.` : ''}`})), el('strong', {textContent: count(p.sentences), title: 'Sentences'})));
+}
+$('#ownerBtn').onclick = openOwner; $('#oFind').oninput = paintReport; $('#ownerBack').onclick = () => openYou(false);
+// ---- The key in the account: encrypted there, so the app and the website share one set-up ----
+// kept('geolingo-sync'): 1 the key follows the account, 0 it stays here, null not asked yet
+const syncing = () => kept('geolingo-sync') === 1;
+window.keyChanged = async k => { // pasted or removed on this device
+  if (!session) return;
+  if (k && kept('geolingo-sync') == null) keep('geolingo-sync', 1);
+  if (!syncing()) return;
+  try { await rpc('save_key', {k}); } catch { toast(k ? 'Saved on this phone. It could not reach your account.' : 'Removed here. It could not reach your account.'); if (k) keep('geolingo-sync', null); }
+  paintSync();
+};
+window.paintSync = () => { $('#syncRow').hidden = !session || !aiKey; $('#syncKey').checked = syncing(); };
+$('#syncKey').onchange = async e => {
+  const on = e.target.checked; e.target.disabled = true;
+  try { await rpc('save_key', {k: on ? aiKey : ''}); keep('geolingo-sync', on ? 1 : 0); toast(on ? 'Smart mode now works wherever you sign in.' : 'The key is now only on this device.'); }
+  catch { toast('Could not reach your account. Check your internet.'); }
+  e.target.disabled = false; paintSync();
+};
+let askedSync = false;
+async function syncKey() { // after signing in
+  const who = session?.id; if (!who || kept('geolingo-sync') === 0) return;
+  let k; try { k = await rpc('my_key'); } catch { return; } if (typeof k !== 'string') k = '';  // offline: whatever is here still works
+  if (session?.id !== who) return;
+  if (k) { if (k !== aiKey && (!aiKey || syncing())) { aiKey = k; try { localStorage.setItem(KEYNAME, k); } catch {} wakeOnline(); paint(); showPack(); } if (k === aiKey) keep('geolingo-sync', 1); }
+  else if (syncing() && aiKey) { dropKey(); keep('geolingo-sync', null); } // removed on another device
+  else if (aiKey && !askedSync && at === 'home' && !document.querySelector('dialog[open]')) { // a key from before this existed
+    askedSync = true;
+    const a = await choose('Use Smart mode on all your devices?', 'Your Google key would be saved to your account, encrypted, so you set it up only once.', [['Yes, save it', 'yes', 'main'], ['Only on this one', 'no']]);
+    if (a === 'yes') { $('#syncKey').checked = true; await $('#syncKey').onchange({target: $('#syncKey')}); } else if (a === 'no') keep('geolingo-sync', 0);
+  }
+  paintSync();
+}
+function dropKey() { aiKey = ''; try { localStorage.removeItem(KEYNAME); } catch {} paint(); showPack(); }
 async function keyFrom(raw) { const ok = await useKey(raw); $('#ksNote').textContent = ok ? '' : $('#keyNote').textContent; if (ok) { $('#ksKey').value = ''; $('#keyPop').close(); toast('Smart mode is on.'); } }
 $('#ksPaste').onclick = async () => {
   let t = ''; try { t = NATIVE?.clipboard ? NATIVE.clipboard() : await navigator.clipboard.readText(); } catch { $('#ksHand').hidden = false; $('#ksKey').focus(); $('#ksNote').textContent = 'Press and hold in the box, then tap Paste.'; return; }
@@ -185,6 +250,7 @@ async function back() {
   const d = document.querySelector('dialog[open]'); if (d) return d.close('');
   if ($('#splash')) return;
   if (at === 'chat') return $('#chatBack').click();
+  if (at === 'owner') return openYou(false);
   if (at === 'net' || at === 'near' || at === 'one' || (at === 'you' && profile)) return goHome();
   if (await choose('Exit GeoLingo?', '', [['Exit', 'yes', 'main'], ['Stay', '']]) === 'yes') NATIVE ? (NATIVE.exit ? NATIVE.exit() : NATIVE.leave()) : leavePage();
 }
@@ -250,7 +316,7 @@ function openYou(first) {
   you = profile ? {...profile} : {name: '', lang: LANGS.find(l => l.code === navigator.language)?.code || LANGS.find(l => base(l.code) === base(navigator.language || 'en'))?.code || 'en-US', sex: '', pitch: null, voice: ''};
   $('#youTitle').textContent = first ? 'About you' : 'Your profile'; $('#youBack').hidden = !!first; $('#deleteMe').hidden = !!first; $('#youMore').hidden = false; $('#voiceEdit').hidden = !!first; openVoice(!!first); $('#readNote').textContent = '';
   $('#youSave').textContent = first ? 'Save and continue' : 'Save'; $('#youNote').textContent = '';
-  $('#youName').value = you.name; $('#youLang').value = you.lang; $('#readMic').innerHTML = MIC; paintYou(); show('you');
+  $('#youName').value = you.name; $('#youLang').value = you.lang; $('#readMic').innerHTML = MIC; paintYou(); show('you'); $('#ownerBtn').hidden = true; if (!first) checkOwner();
 }
 const openVoice = on => { $('#voiceBox').hidden = !on; $('#voiceEdit').setAttribute('aria-expanded', on); };
 $('#voiceEdit').onclick = () => openVoice($('#voiceBox').hidden);
@@ -481,7 +547,7 @@ splashed.then(() => { if (at === 'home') welcome(); });
 async function enterQuietly() {
   if (!profile) return enter();
   try { const p = await db('profiles?select=code,name,lang,sex,pitch,voice&id=eq.' + session.id); if (p[0]) { profile = p[0]; keep('omni-profile', profile); if (at === 'home') { useProfile(); paintHome(); } } } catch {}
-  if (session) startLive();
+  if (session) { startLive(); if (at === 'home') welcome(); }
 }
 
 // ---- Light and dark ----

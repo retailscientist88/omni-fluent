@@ -722,7 +722,7 @@ function listPacks() {
 }
 
 // ---- Smart mode: Google's Gemini hears the recording itself, so it gets tone as well as words ----
-// The key belongs to the person using this phone. It stays in this browser and goes only to Google.
+// The key belongs to the person using this phone. It goes only to Google and, if they want it on their other devices, encrypted to their account (ui.js).
 const KEYNAME = 'omni-gemini-key', GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 let aiKey = ''; try { aiKey = localStorage.getItem(KEYNAME) || ''; } catch {}
@@ -977,7 +977,7 @@ async function translate(s, wav, ahead) {
     const g = voiceOf(s);
     o.says = g; o.cast = s.k === 'A' ? profile?.voice || '' : '';
     S.log.push({f:from.code, t:to.code, s:text, d:out, g});
-    S.log = S.log.slice(-100);
+    S.log = S.log.slice(-100); window.countOne?.();
     save();
     if (remote) return sendTurn(text, out);
     castVoice = o.cast; if (ahead?.voice) { early = ahead.voice; ahead = null; }
@@ -1191,7 +1191,7 @@ function modeNow() { // what is really in use, in one line
     : `Now: ${aiRest > now ? 'basic online translation' : 'Google translation'}, ${webRest > now ? `this phone's voice (Google's is used up until ${clock(webRest)})` : "Google's voice"}.`;
 }
 function keyState(t) {
-  $('#keyNote').textContent = t || (aiKey ? 'Smart mode is on.' : '');
+  $('#keyNote').textContent = t || (aiKey ? 'Smart mode is on.' : ''); window.paintSync?.();
   $('#keyDrop').hidden = !aiKey; $('#keySteps').hidden = !!aiKey; if (aiKey) $('#keyHand').hidden = true;
 }
 async function useKey(raw) {
@@ -1203,7 +1203,7 @@ async function useKey(raw) {
     if (!res.ok) return keyState(res.status === 429 ? 'Google is busy. Try again in a minute.' : 'Google did not accept this key. Copy the whole key and try again.');
   } catch { return keyState('Could not reach Google. Check your internet.'); }
   aiKey = k; wakeOnline(); try { localStorage.setItem(KEYNAME, k); } catch {}
-  $('#key').value = ''; if (S.how === 'offline') S.how = 'auto'; save(); paint(); showPack(); keyState(); return true;
+  $('#key').value = ''; if (S.how === 'offline') S.how = 'auto'; save(); paint(); showPack(); keyState(); window.keyChanged?.(k); return true;
 }
 $('#keyPaste').onclick = async () => {
   let t = '';
@@ -1212,7 +1212,7 @@ $('#keyPaste').onclick = async () => {
   useKey(t);
 };
 $('#key').oninput = e => { if (e.target.value.trim().length >= 30) useKey(e.target.value); };
-$('#keyDrop').onclick = () => { aiKey = ''; try { localStorage.removeItem(KEYNAME); } catch {} paint(); showPack(); aiRest = 0, keyState('Key removed from this phone.'); };
+$('#keyDrop').onclick = () => { aiKey = ''; try { localStorage.removeItem(KEYNAME); } catch {} paint(); showPack(); aiRest = 0, keyState('Key removed.'); window.keyChanged?.(''); };
 $('#close').onclick = () => $('#dlg').close();
 $('#clear').onclick = () => { S.log = []; save(); showLog(); };
 

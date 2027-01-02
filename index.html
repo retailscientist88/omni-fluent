@@ -52,7 +52,20 @@
     </div>
     <p id="youNote" class="msg" role="status"></p>
     <button class="main" id="youSave">Save and continue</button>
+    <button class="wide" id="ownerBtn" hidden>Owner view</button>
+    <p class="legal">GeoLingo counts how many sentences you translate, never what you say.</p>
     <div id="youMore" hidden><button id="signOut">Sign out</button><button class="danger" id="deleteMe">Delete account</button></div>
+  </div>
+</section>
+
+<!-- Owner view: only the owner's account gets any data here; the database decides -->
+<section class="screen" id="s-owner" hidden>
+  <header class="bar1"><button class="icon back" id="ownerBack" aria-label="Back"></button><h2>Owner view</h2></header>
+  <div class="body">
+    <div class="stats"><p><b id="oUsers">–</b><small>Users</small></p><p><b id="oWeek">–</b><small>Active this week</small></p><p><b id="oAll">–</b><small>Sentences</small></p></div>
+    <input id="oFind" type="search" placeholder="Find a name or ID" aria-label="Find a name or ID" autocomplete="off">
+    <p id="oNote" class="msg" role="status"></p>
+    <ul class="people" id="oList"></ul>
   </div>
 </section>
 
@@ -141,6 +154,7 @@
     </ol>
     <p id="keyHand" hidden><input id="key" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Paste here"></p>
     <button id="keyDrop" hidden>Remove key</button>
+    <label class="sync" id="syncRow" hidden><span>Use on all my devices<small>Saved to your account, encrypted</small></span><input type="checkbox" id="syncKey"></label>
     <button class="link" id="keyGuide">Step-by-step guide</button>
     <p id="keyNote" class="msg" role="status"></p>
     <p><small>Recordings go to Google. With a free key, Google may use them and people may review them, so avoid private matters.</small></p>
@@ -170,7 +184,7 @@
     <p class="lead">Better translations and natural voices from Google. Free, and takes a minute.</p>
     <ol class="steps">
       <li><b>Get your free key</b><small>Sign in to Google, tap <i>Create API key</i>, then the copy icon.</small><a class="main" id="ksOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Open Google</a></li>
-      <li><b>Come back and paste it</b><small>It stays on this phone. Keep it private, like a password.</small><button class="main" id="ksPaste">Paste my key</button></li>
+      <li><b>Come back and paste it</b><small>Saved to your account, encrypted, so it works on all your devices. You can change that in Settings.</small><button class="main" id="ksPaste">Paste my key</button></li>
     </ol>
     <p id="ksHand" hidden><input id="ksKey" type="password" autocomplete="off" aria-label="Google AI key" placeholder="Press and hold here, then Paste"></p>
     <p id="ksNote" class="msg" role="status"></p>
