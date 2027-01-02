@@ -2,6 +2,8 @@
 const APP = 'GeoLingo'; // the name people see: change it here, in index.html, manifest.webmanifest and android/app/src/main/res/values/strings.xml
 const SB = 'https://ofwwrrzsrsmvvxeghlnz.supabase.co', SBKEY = 'sb_publishable_QmDhTjyJ2ThXS9Zs4DURJg_7Dx4bbEn'; // made to be public: the database rules protect the data
 const HOMEPAGE = 'https://geolingo.org/';
+const SUPPORT = ''; // the tip page, such as https://ko-fi.com/name. Empty: no button. Website only, because Google Play does not allow such links in apps.
+if (SUPPORT && !window.Native) document.querySelectorAll('.coffee').forEach(a => { a.href = SUPPORT; a.hidden = false; });
 document.title = APP; document.querySelectorAll('.brand').forEach(e => { e.textContent = APP; });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const keep = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
