@@ -329,6 +329,12 @@ public class MainActivity extends Activity {
     }
     @JavascriptInterface public boolean night() { return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES; }
     @JavascriptInterface public void preferOffline(boolean on) { main.post(() -> preferOffline = on); }
+    @JavascriptInterface public boolean metered() { android.net.ConnectivityManager c = getSystemService(android.net.ConnectivityManager.class); return c == null || c.isActiveNetworkMetered(); }
+    @JavascriptInterface public void mlList(int k) { Translate.list((v, e) -> ml(k, "langs", v, e)); }
+    @JavascriptInterface public void mlGet(int k, String lang) { Translate.get(lang, (v, e) -> ml(k, "done", v, e)); }
+    @JavascriptInterface public void mlDrop(int k, String lang) { Translate.drop(lang, (v, e) -> ml(k, "done", v, e)); }
+    @JavascriptInterface public void mlSay(int k, String from, String to, String text) { Translate.say(from, to, text, (v, e) -> ml(k, "text", v, e)); }
+    private void ml(int k, String name, String value, String error) { if (error == null) tell("t", "ml", "k", k, name, value); else tell("t", "ml", "k", k, "error", error); }
     @JavascriptInterface public void exit() { main.post(MainActivity.this::finishAndRemoveTask); }
     @JavascriptInterface public boolean bioReady() { return Build.VERSION.SDK_INT >= 28 && Finger.ready(MainActivity.this); }
     @JavascriptInterface public boolean bioStore(String text) { return Build.VERSION.SDK_INT >= 28 && Finger.store(MainActivity.this, text); }

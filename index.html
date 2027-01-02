@@ -70,6 +70,7 @@
     <div class="card idcard"><span><small>Your account ID</small><b id="meCode"></b></span><button id="copyId" class="ghost">Copy</button><button id="shareId">Share</button></div>
     <h3 id="recentTitle" hidden>Your people</h3>
     <ul class="people" id="recent"></ul>
+    <button class="coffee tell" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M6 11.500v7a1.500 1.500 0 0 0 1.500 1.500h9a1.500 1.500 0 0 0 1.500-1.500v-7"/></svg><span><b>Share with a friend</b><small>Help someone talk in any language, free</small></span></button>
     <a class="coffee" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v2.500M12.500 3v2.500"/></svg><span><b>Buy me a coffee</b><small>GeoLingo is free. Tips help keep it going.</small></span></a>
   </div>
 </section>
@@ -118,6 +119,7 @@
   <header class="bar1"><button class="icon back" id="chatBack" aria-label="Back"></button><span class="who"><b id="peerName"></b><small id="peerInfo"></small></span><button class="pill" id="aloud" aria-pressed="true">Aloud</button></header>
   <div class="packslot"></div>
   <ol id="talk" aria-live="polite"></ol>
+  <small class="by" id="chatBy" hidden>Powered by Google Translate</small>
   <div id="dock"></div>
 </section>
 
@@ -132,7 +134,7 @@
   <div class="themes" id="themes" role="group" aria-label="Appearance"><button type="button" data-look="light">Light</button><button type="button" data-look="dark">Dark</button><button type="button" data-look="auto">Automatic</button></div>
   <div class="smart card">
     <h3>Smart mode</h3>
-    <p>Better translation and voices, by Gemini.</p>
+    <p>Optional. The best translation and voices, with your own free Google key.</p>
     <ol id="keySteps">
       <li><span>Sign in to Google and copy your key.</span><a class="main" id="keyOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key</a></li>
       <li><span>Come back and paste it.</span><button class="wide" id="keyPaste">Paste my key</button></li>
@@ -156,7 +158,9 @@
   <p class="try"><button id="allBtn">Get all languages</button></p>
   <ul id="packs"></ul>
   </details>
-  <a class="coffee" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v2.500M12.500 3v2.500"/></svg><span><b>Buy me a coffee</b><small>GeoLingo is free. Tips help keep it going.</small></span></a>
+  <button class="coffee tell" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M6 11.500v7a1.500 1.500 0 0 0 1.500 1.500h9a1.500 1.500 0 0 0 1.500-1.500v-7"/></svg><span><b>Share with a friend</b><small>Help someone talk in any language, free</small></span></button>
+    <a class="coffee" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v2.500M12.500 3v2.500"/></svg><span><b>Buy me a coffee</b><small>GeoLingo is free. Tips help keep it going.</small></span></a>
+  <p class="legal" id="legal" hidden>Translation on this phone is powered by <a href="https://translate.google.com" target="_blank" rel="noopener">Google Translate</a>. Machine translation can be wrong, so check anything important. GeoLingo is not made or endorsed by Google.</p>
 </dialog>
 
 <!-- Smart mode: the person's own Google key, step by step -->

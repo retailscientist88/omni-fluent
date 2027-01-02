@@ -132,7 +132,7 @@ async function cameBack(url) { // from Google, or from a password reset email
   } catch { $('#authNote').textContent = 'Signing in did not finish. Try again.'; }
   return false;
 }
-// ---- First session on this phone: fingerprint, then Smart mode ----
+// ---- First session on this phone: offer the fingerprint ----
 let welcoming = false;
 async function welcome() {
   if (welcoming || !session || !profile || $('#splash:not(.off)')) return; // under the splash it waits: the splash calls it when it ends
@@ -143,7 +143,6 @@ async function greet() {
     keep('geolingo-asked-finger', 1);
     if (await choose('Sign in with your fingerprint?', 'Next time, open GeoLingo with a touch instead of a password.', [['Use fingerprint', 'yes', 'main'], ['Not now', '']]) === 'yes') await setLock(true);
   }
-  if (!aiKey && !kept('geolingo-asked-key') && at === 'home') openKey();
 }
 function openKey() {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
@@ -151,8 +150,6 @@ function openKey() {
 }
 $('#keyGuide').onclick = openKey;
 $('#ksLater').onclick = () => $('#keyPop').close();
-// Counted as asked only once it is closed, so it returns if the phone closes the app while Google is open
-$('#keyPop').onclose = () => { if (at === 'home') keep('geolingo-asked-key', 1); if (!aiKey) { S.laterAI = true; save(); showPack(); toast('You can set up Smart mode later in Settings.'); } };
 async function keyFrom(raw) { const ok = await useKey(raw); $('#ksNote').textContent = ok ? '' : $('#keyNote').textContent; if (ok) { $('#ksKey').value = ''; $('#keyPop').close(); toast('Smart mode is on.'); } }
 $('#ksPaste').onclick = async () => {
   let t = ''; try { t = NATIVE?.clipboard ? NATIVE.clipboard() : await navigator.clipboard.readText(); } catch { $('#ksHand').hidden = false; $('#ksKey').focus(); $('#ksNote').textContent = 'Press and hold in the box, then tap Paste.'; return; }
@@ -210,11 +207,14 @@ function paintHome() {
   paintPeople();
 }
 $('#copyId').onclick = async () => { try { await navigator.clipboard.writeText(pretty(profile.code)); toast('Account ID copied.'); } catch { toast('Your ID is ' + pretty(profile.code)); } };
-$('#shareId').onclick = () => {
-  const text = `Talk with me on ${APP}. My account ID is ${pretty(profile.code)}. ${HOMEPAGE}`;
+function share(text) {
   if (NATIVE) return NATIVE.share(text);
-  if (navigator.share) navigator.share({text}).catch(() => {}); else navigator.clipboard?.writeText(text).then(() => toast('Invitation copied.'), () => toast(text));
-};
+  const copy = () => navigator.clipboard?.writeText(text).then(() => toast('Invitation copied. Paste it in any chat.'), () => toast(text));
+  if (navigator.share) navigator.share({text}).catch(e => { if (e.name !== 'AbortError') copy(); }); else copy();
+}
+$('#shareId').onclick = () => share(`Talk with me on ${APP}. My account ID is ${pretty(profile.code)}. ${HOMEPAGE}`);
+for (const b of document.querySelectorAll('.tell')) b.onclick = () => share(`I use ${APP} to talk with people who speak another language. You speak, it says it in theirs. It is free: ${HOMEPAGE}`);
+$('#legal').hidden = $('#chatBy').hidden = !mlOn;
 $('#openYou').onclick = () => { openYou(); };
 function useProfile() { // the account holder's side always follows the profile
   S.A = profile.lang; S.va = profile.sex || 'auto';
